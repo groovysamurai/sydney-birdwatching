@@ -1,0 +1,3199 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sydney Birdwatching — Local Field Guide & Powerful Owl Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            eucalyptus: {
+              950: '#0F241A',
+              900: '#1B3B2B',
+              800: '#244B37',
+              700: '#2F6348',
+              600: '#3D7D5C',
+              100: '#E6F0EA',
+              50: '#F2F7F4'
+            },
+            sandstone: {
+              50: '#FCFBF7',
+              100: '#F7F3EA',
+              200: '#EFE9DC',
+              300: '#E2D8C3',
+              400: '#C9B99B'
+            },
+            ochre: {
+              500: '#C87D28',
+              400: '#E09F3E',
+              300: '#EDC072',
+              100: '#FBF1E0'
+            }
+          },
+          fontFamily: {
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F3EA;
+      color: #1B3B2B;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+    .paper-texture {
+      background-image: radial-gradient(rgba(27, 59, 43, 0.045) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+    .bird-card {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+    .bird-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 32px -12px rgba(27, 59, 43, 0.16);
+    }
+    .bird-card img {
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bird-card:hover img {
+      transform: scale(1.05);
+    }
+    .nav-blur {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .pill-active {
+      background-color: #1B3B2B !important;
+      color: #FCFBF7 !important;
+      border-color: #1B3B2B !important;
+    }
+    .phase-active {
+      background: linear-gradient(135deg, #1B3B2B 0%, #2F6348 100%);
+      color: #FCFBF7;
+      border-color: #E09F3E;
+      box-shadow: 0 12px 24px -8px rgba(27, 59, 43, 0.35);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EFE9DC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3D7D5C;
+      border-radius: 4px;
+    }
+    /* Leaflet popup customization */
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px;
+      font-family: 'Inter', system-ui, sans-serif;
+      box-shadow: 0 12px 28px rgba(15, 36, 26, 0.2);
+      border: 1px solid #E2D8C3;
+    }
+    .leaflet-popup-tip {
+      background: #fff;
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      border: 2.5px solid #FCFBF7;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+      font-size: 14px;
+      color: white;
+      transition: transform 0.2s ease;
+    }
+    .custom-pin:hover {
+      transform: scale(1.18);
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeInUp 0.35s ease forwards;
+    }
+    .quiz-blur {
+      filter: blur(8px) brightness(0.92);
+      transform: scale(1.06);
+      transition: filter 0.4s ease, transform 0.4s ease;
+    }
+    .quiz-clear {
+      filter: blur(0px) brightness(1);
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body class="paper-texture min-h-screen antialiased selection:bg-ochre-300/40 selection:text-eucalyptus-950">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-50 bg-sandstone-100/90 nav-blur border-b border-sandstone-300/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2.5 group shrink-0">
+        <span class="w-9 h-9 rounded-xl bg-eucalyptus-900 text-ochre-300 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 7h.01"/>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/>
+            <path d="m20 7 2 .5-2 .5"/>
+            <path d="M10 18v3"/>
+            <path d="M14 17.75V21"/>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"/>
+          </svg>
+        </span>
+        <div class="leading-tight">
+          <span class="font-display font-bold text-lg text-eucalyptus-900 tracking-tight block">Sydney Birding</span>
+          <span class="text-[10px] uppercase tracking-[0.14em] text-ochre-500 font-semibold block -mt-0.5">Field Guide &amp; Owl Watch</span>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 lg:gap-2 text-sm font-medium">
+        <a href="#birds" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">Birds</a>
+        <a href="#hotspots" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">Hotspots</a>
+        <a href="#ebird" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">eBird Feed</a>
+        <a href="#owl-tracker" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">Powerful Owl</a>
+        <a href="#log" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">Sighting Log</a>
+        <a href="#quiz" class="px-3 py-1.5 rounded-lg text-eucalyptus-800 hover:bg-eucalyptus-100 hover:text-eucalyptus-950 transition-colors whitespace-nowrap">Bird Quiz</a>
+      </nav>
+
+      <!-- Header Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="open-api-modal-btn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-eucalyptus-700/30 bg-white text-eucalyptus-900 hover:border-ochre-500 hover:bg-ochre-100 transition-colors whitespace-nowrap">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-sandstone-400"></span>
+          <span id="api-btn-label">eBird API</span>
+        </button>
+        <a href="#log" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-eucalyptus-900 text-sandstone-50 hover:bg-eucalyptus-800 transition-colors shadow-sm whitespace-nowrap">
+          <i data-lucide="feather" class="w-3.5 h-3.5 text-ochre-300"></i>
+          <span>Log Sighting</span>
+        </a>
+        <button id="mobile-menu-btn" aria-label="Open menu" class="md:hidden p-2 rounded-lg text-eucalyptus-900 hover:bg-eucalyptus-100">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Nav Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden border-t border-sandstone-300 bg-sandstone-50 px-4 py-3 space-y-1">
+      <a href="#birds" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">Birds Field Guide</a>
+      <a href="#hotspots" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">Hotspots Map</a>
+      <a href="#ebird" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">eBird Sightings</a>
+      <a href="#owl-tracker" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">Powerful Owl Tracker</a>
+      <a href="#log" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">Personal Sighting Log</a>
+      <a href="#quiz" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium text-eucalyptus-900 hover:bg-eucalyptus-100">Who's That Bird? Quiz</a>
+      <button id="mobile-api-btn" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-ochre-500 hover:bg-ochre-100">Connect Live eBird API Key</button>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section id="top" class="relative overflow-hidden bg-eucalyptus-950 text-sandstone-50">
+    <!-- Subtle editorial organic SVG backdrop -->
+    <svg class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMid slice" fill="none">
+      <circle cx="1180" cy="140" r="260" fill="url(#heroSun)" />
+      <path d="M-80 560 C180 420, 420 520, 720 430 C1020 340, 1260 460, 1520 360 L1520 680 L-80 680 Z" fill="#244B37" fill-opacity="0.7"/>
+      <path d="M-40 600 C240 490, 540 590, 860 480 C1140 390, 1320 520, 1500 440 L1500 680 L-40 680 Z" fill="#1B3B2B" fill-opacity="0.9"/>
+      <!-- Eucalyptus leaf motifs -->
+      <g opacity="0.45" stroke="#E09F3E" stroke-width="1.2">
+        <path d="M120 60 Q175 110 150 185 Q105 130 120 60Z"/>
+        <path d="M150 185 Q215 160 265 215 Q195 235 150 185Z"/>
+        <path d="M1290 420 Q1350 360 1330 270 Q1270 330 1290 420Z"/>
+      </g>
+      <defs>
+        <radialGradient id="heroSun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1180 140) rotate(90) scale(260)">
+          <stop stop-color="#E09F3E" stop-opacity="0.75"/>
+          <stop offset="1" stop-color="#E09F3E" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+    </svg>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24">
+      <div class="grid lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-eucalyptus-900/90 border border-ochre-400/40 text-xs font-medium text-ochre-300">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+            <span>North Sydney &amp; Georges River Local Edition</span>
+            <span class="opacity-40">•</span>
+            <span id="hero-season-tag">December · Owlet Dispersal Season</span>
+          </div>
+
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-sandstone-50">
+            Sydney Birdwatching, <span class="text-ochre-300 italic font-semibold">by Harbour &amp; Bushland</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-sandstone-200/90 max-w-2xl leading-relaxed">
+            Your playful, pocket-ready field guide to 17 iconic Sydney birds, 30 photo-guided hotspots from Milsons Point to Lugarno and beyond, real eBird snapshots, and an ethical Powerful Owl tracker.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="#hotspots" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-ochre-500 text-eucalyptus-950 font-semibold text-sm hover:bg-ochre-400 transition-colors shadow-lg shadow-eucalyptus-950/30">
+              <i data-lucide="map-pin" class="w-4 h-4"></i>
+              <span>Explore Hotspot Map</span>
+            </a>
+            <a href="#birds" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-eucalyptus-800/80 text-sandstone-50 font-semibold text-sm border border-eucalyptus-600/50 hover:bg-eucalyptus-700 transition-colors">
+              <i data-lucide="binoculars" class="w-4 h-4"></i>
+              <span>Browse 17 Species</span>
+            </a>
+            <a href="#owl-tracker" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-ochre-300 font-semibold text-sm hover:text-sandstone-50 transition-colors">
+              <span>🦉 Powerful Owl Tracker</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Live Field Stats Card -->
+        <div class="lg:col-span-5">
+          <div class="bg-eucalyptus-900/85 border border-sandstone-200/15 rounded-2xl p-6 shadow-2xl backdrop-blur-sm">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs uppercase tracking-[0.14em] font-semibold text-ochre-300">Your Field Notebook</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-eucalyptus-800 text-sandstone-200">Saved locally</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-5">
+              <div class="bg-eucalyptus-950/60 border border-sandstone-200/10 rounded-xl p-3.5">
+                <div class="text-2xl sm:text-3xl font-display font-bold text-ochre-300" id="kpi-spotted">0 / 17</div>
+                <div class="text-xs text-sandstone-200/80 mt-0.5">Sydney Life List</div>
+              </div>
+              <div class="bg-eucalyptus-950/60 border border-sandstone-200/10 rounded-xl p-3.5">
+                <div class="text-2xl sm:text-3xl font-display font-bold text-sandstone-50" id="kpi-logs">0</div>
+                <div class="text-xs text-sandstone-200/80 mt-0.5">Logged Sightings</div>
+              </div>
+              <div class="bg-eucalyptus-950/60 border border-sandstone-200/10 rounded-xl p-3.5">
+                <div class="text-2xl sm:text-3xl font-display font-bold text-sandstone-50" id="kpi-hotspots">30</div>
+                <div class="text-xs text-sandstone-200/80 mt-0.5">Mapped Hotspots</div>
+              </div>
+              <div class="bg-eucalyptus-950/60 border border-sandstone-200/10 rounded-xl p-3.5">
+                <div class="text-lg sm:text-xl font-display font-bold text-emerald-300 leading-tight">Dispersal</div>
+                <div class="text-xs text-sandstone-200/80 mt-0.5">Dec Owl Phase</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-sandstone-200/90 font-medium">Life List Progress</span>
+                <span class="text-ochre-300 font-semibold" id="kpi-progress-pct">0%</span>
+              </div>
+              <div class="h-2.5 bg-eucalyptus-950 rounded-full overflow-hidden border border-sandstone-200/10">
+                <div id="kpi-progress-bar" class="h-full bg-gradient-to-r from-ochre-500 to-ochre-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <p class="text-[11px] text-sandstone-200/70 mt-3 leading-relaxed">
+                Tip: Tap the checkmark on any bird card below to add it to your Sydney Life List — your progress stays right in this browser.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 1: Iconic Sydney Birds Showcase -->
+  <section id="birds" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+      <div>
+        <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-500">Illustrated Field Guide</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-eucalyptus-900 mt-1">Iconic Sydney Birds</h2>
+        <p class="text-eucalyptus-800/80 mt-2 max-w-2xl text-sm sm:text-base">
+          Verified Wikimedia Commons photographs paired with crisp ID tips, calls, habitats, and local hotspots around Milsons Point and Lugarno.
+        </p>
+      </div>
+
+      <!-- Search Box -->
+      <div class="relative w-full md:w-72">
+        <i data-lucide="search" class="w-4 h-4 text-eucalyptus-700/60 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input id="bird-search" type="text" placeholder="Search species, call, habitat..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-sandstone-300 text-sm text-eucalyptus-900 placeholder:text-eucalyptus-700/50 focus:outline-none focus:ring-2 focus:ring-ochre-400 focus:border-ochre-500 shadow-sm">
+      </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="flex flex-wrap items-center gap-2 mb-8" id="bird-filters">
+      <button data-filter="all" class="bird-filter-btn pill-active px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">All (17)</button>
+      <button data-filter="milsons" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Milsons Point</button>
+      <button data-filter="lugarno" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Lugarno</button>
+      <button data-filter="Bushland" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Bushland</button>
+      <button data-filter="Waterbirds" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Waterbirds</button>
+      <button data-filter="Parrots" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Parrots &amp; Cockatoos</button>
+      <button data-filter="Nocturnal" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Night &amp; Owls</button>
+      <button data-filter="spotted" class="bird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-ochre-400/50 bg-ochre-100/70 text-eucalyptus-900 hover:border-ochre-500 transition-colors">Spotted Only</button>
+    </div>
+
+    <div id="birds-count-label" class="text-xs font-medium text-eucalyptus-700 mb-4">Showing 17 species</div>
+
+    <!-- Birds Grid -->
+    <div id="birds-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+    <div id="birds-empty" class="hidden text-center py-14 bg-white/70 border border-dashed border-sandstone-300 rounded-2xl">
+      <p class="font-display text-xl text-eucalyptus-900">No birds match that filter</p>
+      <p class="text-sm text-eucalyptus-700/80 mt-1">Try clearing your search or switching to "All".</p>
+    </div>
+  </section>
+
+  <!-- Section 2: Interactive Sydney Hotspots Explorer -->
+  <section id="hotspots" class="bg-sandstone-200/60 border-y border-sandstone-300/80 py-16 sm:py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-500">Where to Go</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-eucalyptus-900 mt-1">Sydney Birding Hotspots</h2>
+          <p class="text-eucalyptus-800/80 mt-2 max-w-2xl text-sm sm:text-base">
+            Curated around <strong>Milsons Point</strong> and <strong>Lugarno</strong>, plus Sydney's premier wetlands, harbour gardens, and coastal headlands. Click any pin or card to fly straight there.
+          </p>
+        </div>
+        <a href="https://ebird.org/australia/hotspots" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-eucalyptus-900 hover:text-ochre-500 transition-colors shrink-0">
+          <span>Open eBird Australia Hotspots</span>
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+        </a>
+      </div>
+
+      <!-- Region Filter Pills + Hotspot Search -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+        <div class="flex flex-wrap items-center gap-2" id="hotspot-filters">
+          <button data-region="All" class="hotspot-filter-btn pill-active px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">All (30)</button>
+          <button data-region="Near Milsons Point" class="hotspot-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Milsons Point (9)</button>
+          <button data-region="Near Lugarno" class="hotspot-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Lugarno (8)</button>
+          <button data-region="Harbour & City" class="hotspot-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Harbour &amp; City (4)</button>
+          <button data-region="Wetlands & West" class="hotspot-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Wetlands &amp; West (4)</button>
+          <button data-region="Coast & Bush" class="hotspot-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Coast &amp; Bush (7)</button>
+        </div>
+        <div class="relative w-full md:w-72 shrink-0">
+          <i data-lucide="search" class="w-4 h-4 text-eucalyptus-700/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="hotspot-search" type="search" placeholder="Search park, suburb or bird…"
+            class="w-full pl-9 pr-3 py-2 rounded-full text-xs sm:text-sm bg-white border border-sandstone-300 focus:outline-none focus:border-eucalyptus-700 focus:ring-2 focus:ring-eucalyptus-700/15 transition-all" />
+        </div>
+      </div>
+
+      <!-- Map + Legend -->
+      <div class="grid lg:grid-cols-12 gap-6 mb-8">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-sandstone-300 overflow-hidden shadow-md">
+          <div class="px-4 py-2.5 bg-eucalyptus-900 text-sandstone-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 font-medium">
+              <i data-lucide="map" class="w-4 h-4 text-ochre-300"></i>
+              <span>Interactive Topographic Map (Esri World Topo)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-sandstone-200">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-eucalyptus-600 inline-block"></span> Milsons Point</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-ochre-500 inline-block"></span> Lugarno</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-700 inline-block"></span> Wetlands / Coast</span>
+            </div>
+          </div>
+          <div id="sydney-map" style="height: 440px; width: 100%; z-index: 1;"></div>
+        </div>
+
+        <!-- Quick Selected Hotspot Spotlight -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-sandstone-300 overflow-hidden shadow-md flex flex-col justify-between">
+          <div id="hotspot-spotlight">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="px-5 py-3.5 border-t border-sandstone-200 bg-sandstone-50/70 flex items-center justify-between text-[11px] text-eucalyptus-700/80">
+            <span>Photos: Wikimedia Commons · Verified coords</span>
+            <button id="reset-map-btn" class="font-semibold text-eucalyptus-900 hover:text-ochre-500 underline underline-offset-2 shrink-0">Reset Map View</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hotspots Card Grid -->
+      <div class="flex items-center justify-between mb-4">
+        <div id="hotspots-count-label" class="text-xs font-medium text-eucalyptus-700">Showing 30 hotspots</div>
+        <span class="text-[11px] text-eucalyptus-700/70">Click any photo card to focus map &amp; inspect details</span>
+      </div>
+      <div id="hotspots-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </div>
+  </section>
+
+  <!-- Section 3: eBird Recent Sightings Hub -->
+  <section id="ebird" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-500">Citizen Science Feed</span>
+          <span id="ebird-mode-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-ochre-100 text-ochre-500 border border-ochre-300/60">
+            <span class="w-1.5 h-1.5 rounded-full bg-ochre-500"></span>
+            Verified Snapshot
+          </span>
+        </div>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-eucalyptus-900">eBird Recent Sightings</h2>
+        <p id="ebird-subtitle" class="text-eucalyptus-800/80 mt-2 max-w-2xl text-sm sm:text-base">
+          Pre-populated with verified Sydney, Oatley Park, and North Sydney sightings from published eBird checklists and local birding records. Connect your free eBird API v2 key to fetch live observations.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="ebird-area-select" class="px-3.5 py-2.5 rounded-xl bg-white border border-sandstone-300 text-sm font-medium text-eucalyptus-900 focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          <option value="all">All Sydney Corridors</option>
+          <option value="milsons">Milsons Point (−33.845, 151.211)</option>
+          <option value="lugarno">Lugarno (−33.987, 151.045)</option>
+          <option value="greater">Greater Sydney Hotspots</option>
+        </select>
+        <button id="ebird-connect-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-eucalyptus-900 text-sandstone-50 text-sm font-semibold hover:bg-eucalyptus-800 transition-colors shadow-sm">
+          <i data-lucide="key-round" class="w-4 h-4 text-ochre-300"></i>
+          <span>Connect Live eBird API Key</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="ebird-live-banner" class="hidden mb-5 px-4 py-3 rounded-xl bg-eucalyptus-100 border border-eucalyptus-600/30 text-sm text-eucalyptus-900 flex flex-wrap items-center justify-between gap-2">
+      <div id="ebird-live-banner-text" class="flex items-center gap-2 font-medium"></div>
+      <div class="flex items-center gap-3">
+        <button id="ebird-refresh-btn" class="text-xs font-semibold underline hover:text-ochre-500">Refresh Live Feed</button>
+        <button id="ebird-revert-btn" class="text-xs font-semibold text-eucalyptus-700 hover:text-eucalyptus-950">Back to Snapshot</button>
+      </div>
+    </div>
+
+    <!-- Region Filter Pills + Species/Hotspot Search -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+      <div class="flex flex-wrap items-center gap-2" id="ebird-region-filters">
+        <button data-ebird-region="All" class="ebird-filter-btn pill-active px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">All (15)</button>
+        <button data-ebird-region="Near Milsons Point" class="ebird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Milsons Point</button>
+        <button data-ebird-region="Near Lugarno" class="ebird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Near Lugarno</button>
+        <button data-ebird-region="Harbour & City" class="ebird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Harbour &amp; City</button>
+        <button data-ebird-region="Wetlands & West" class="ebird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Wetlands &amp; West</button>
+        <button data-ebird-region="Coast & Bush" class="ebird-filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-sandstone-300 bg-white text-eucalyptus-800 hover:border-eucalyptus-700 transition-colors">Coast &amp; Bush</button>
+      </div>
+      <div class="relative w-full md:w-72 shrink-0">
+        <i data-lucide="search" class="w-4 h-4 text-eucalyptus-700/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="ebird-search" type="search" placeholder="Search species or hotspot…"
+          class="w-full pl-9 pr-3 py-2 rounded-full text-xs sm:text-sm bg-white border border-sandstone-300 focus:outline-none focus:border-eucalyptus-700 focus:ring-2 focus:ring-eucalyptus-700/15 transition-all" />
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between mb-4">
+      <div id="ebird-count-label" class="text-xs font-medium text-eucalyptus-700">Showing 15 sightings</div>
+      <span class="text-[11px] text-eucalyptus-700/70">Click any sighting card for field ID or quick-view</span>
+    </div>
+
+    <div id="ebird-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+
+  <!-- Section 4: Powerful Owl Tracker (Dedicated Interactive Section) -->
+  <section id="owl-tracker" class="bg-eucalyptus-950 text-sandstone-50 py-16 sm:py-20 relative overflow-hidden">
+    <div class="absolute -top-24 -right-24 w-96 h-96 bg-ochre-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute bottom-0 -left-24 w-80 h-80 bg-eucalyptus-600/15 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Header + Ethical Badge -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10">
+        <div>
+          <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-300">Nocturnal Apex Predator</span>
+          <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-sandstone-50 mt-1">
+            Powerful Owl <span class="italic font-normal text-ochre-300">Tracker</span>
+          </h2>
+          <p class="text-sandstone-200/85 mt-2 max-w-2xl text-sm sm:text-base leading-relaxed">
+            <em>Ninox strenua</em> is Australia's largest owl — wingspan up to 140 cm, weight up to 1.45 kg, and chocolate-brown chest chevrons. Greater Sydney's remnant bushland gullies are a vital stronghold for this Vulnerable species.
+          </p>
+        </div>
+
+        <a href="https://birdlife.org.au/projects/powerful-owl-project/" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-ochre-500 text-eucalyptus-950 font-semibold text-sm hover:bg-ochre-400 transition-colors shrink-0 shadow-lg">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          <span>BirdLife Powerful Owl Project</span>
+        </a>
+      </div>
+
+      <!-- Ethical Owl Birding Banner -->
+      <div class="mb-10 rounded-2xl bg-gradient-to-r from-ochre-500/20 via-eucalyptus-900/90 to-eucalyptus-900 border border-ochre-400/40 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-ochre-500/20 border border-ochre-400/50 flex items-center justify-center shrink-0 text-2xl">
+            🛡️
+          </div>
+          <div class="flex-1">
+            <h3 class="font-display text-lg font-bold text-ochre-300">Ethical Owl Birding Pledge</h3>
+            <p class="text-xs sm:text-sm text-sandstone-200/90 mt-1 leading-relaxed">
+              Powerful Owls are sensitive to human disturbance, especially while roosting or raising chicks. This tracker only lists <strong>general public corridors</strong> — never exact nest trees.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3 text-xs text-sandstone-100">
+              <div class="flex items-center gap-2 bg-eucalyptus-950/50 px-3 py-2 rounded-lg border border-sandstone-200/10"><span>🤫</span> Keep quiet &amp; stand back (20m+)</div>
+              <div class="flex items-center gap-2 bg-eucalyptus-950/50 px-3 py-2 rounded-lg border border-sandstone-200/10"><span>📵</span> Strictly NO flash or spotlights</div>
+              <div class="flex items-center gap-2 bg-eucalyptus-950/50 px-3 py-2 rounded-lg border border-sandstone-200/10"><span>📍</span> Never publish nest coordinates</div>
+              <div class="flex items-center gap-2 bg-eucalyptus-950/50 px-3 py-2 rounded-lg border border-sandstone-200/10"><span>🐀</span> Avoid second-gen rat poisons</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Owl Profile Grid + Photo -->
+      <div class="grid lg:grid-cols-12 gap-6 mb-10">
+        <div class="lg:col-span-5 bg-eucalyptus-900/70 border border-sandstone-200/15 rounded-2xl overflow-hidden flex flex-col">
+          <div class="relative aspect-[4/3] bg-eucalyptus-950 overflow-hidden">
+            <img id="owl-feature-img"
+              src="https://commons.wikimedia.org/wiki/Special:FilePath/Powerful_Owl_-_Sydney_Olympic_Park,_New_South_Wales.jpg?width=800"
+              alt="Powerful Owl (Ninox strenua) in Sydney"
+              class="w-full h-full object-cover"
+              loading="lazy">
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-eucalyptus-950">Vulnerable (NSW)</span>
+          </div>
+          <div class="p-5 space-y-3 text-sm">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-eucalyptus-950/60 rounded-xl p-2.5">
+                <div class="font-display font-bold text-ochre-300">140 cm</div>
+                <div class="text-[11px] text-sandstone-200/70">Max Wingspan</div>
+              </div>
+              <div class="bg-eucalyptus-950/60 rounded-xl p-2.5">
+                <div class="font-display font-bold text-ochre-300">60 cm</div>
+                <div class="text-[11px] text-sandstone-200/70">Body Length</div>
+              </div>
+              <div class="bg-eucalyptus-950/60 rounded-xl p-2.5">
+                <div class="font-display font-bold text-ochre-300">1.45 kg</div>
+                <div class="text-[11px] text-sandstone-200/70">Adult Weight</div>
+              </div>
+            </div>
+            <p class="text-xs text-sandstone-200/85 leading-relaxed">
+              <strong class="text-ochre-300">Conservation alert:</strong> BirdLife Australia notes that vehicle/window collisions kill ~12% of Sydney's Powerful Owls each year, and a study found rodenticides in 37 of 38 dead Powerful Owls tested around Sydney.
+            </p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 flex flex-col gap-6">
+          <!-- Interactive Breeding Season Timeline -->
+          <div class="bg-eucalyptus-900/70 border border-sandstone-200/15 rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="font-display text-xl font-bold text-sandstone-50">Annual Breeding Season Timeline</h3>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Current: December</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4" id="owl-timeline-btns">
+              <!-- Populated by JS -->
+            </div>
+            <div id="owl-phase-detail" class="bg-eucalyptus-950/70 border border-sandstone-200/10 rounded-xl p-4 text-sm leading-relaxed">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Compare vs Barking / Boobook -->
+          <div class="bg-eucalyptus-900/70 border border-sandstone-200/15 rounded-2xl p-5 sm:p-6">
+            <h3 class="font-display text-lg font-bold text-sandstone-50 mb-3">Quick Owl ID Comparison</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-sandstone-200/15 text-ochre-300">
+                    <th class="py-2 pr-3 font-semibold">Species</th>
+                    <th class="py-2 pr-3 font-semibold">Size</th>
+                    <th class="py-2 pr-3 font-semibold">Call</th>
+                    <th class="py-2 font-semibold">Key Field Clue</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-sandstone-200/10 text-sandstone-200/90">
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-sandstone-50">Powerful Owl</td>
+                    <td class="py-2.5 pr-3">~60 cm</td>
+                    <td class="py-2.5 pr-3">Slow, booming "whoo-hoo"</td>
+                    <td class="py-2.5">Huge talons, small hawk-like head, bold chevrons</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-sandstone-50">Barking Owl</td>
+                    <td class="py-2.5 pr-3">~35–42 cm</td>
+                    <td class="py-2.5 pr-3">Double dog-like "woof-woof"</td>
+                    <td class="py-2.5">Vertical breast streaks (not horizontal chevrons)</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-sandstone-50">Southern Boobook</td>
+                    <td class="py-2.5 pr-3">~25–36 cm</td>
+                    <td class="py-2.5 pr-3">High, brisk "boo-book"</td>
+                    <td class="py-2.5">Smallest &amp; commonest; dark mask around eyes</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- General Public Sydney Corridors -->
+      <div>
+        <h3 class="font-display text-xl font-bold text-sandstone-50 mb-4">Known Sydney Powerful Owl Corridors <span class="text-xs font-sans font-normal text-sandstone-200/70 ml-1">(General public reserves only)</span></h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" id="owl-corridors-grid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Personal Sighting Log & Life List -->
+  <section id="log" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+    <div class="mb-8">
+      <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-500">Local Birder Notebook</span>
+      <h2 class="font-display text-3xl sm:text-4xl font-bold text-eucalyptus-900 mt-1">Personal Owl &amp; Bird Sighting Log</h2>
+      <p class="text-eucalyptus-800/80 mt-2 max-w-2xl text-sm sm:text-base">
+        Record your Sydney observations privately in your browser. Logging a species from our field guide automatically ticks it off your Life List.
+      </p>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-8">
+      <!-- Log Form -->
+      <form id="sighting-form" class="lg:col-span-5 bg-white border border-sandstone-300 rounded-2xl p-6 shadow-md space-y-4 h-fit">
+        <h3 class="font-display text-xl font-bold text-eucalyptus-900 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-ochre-500"></i>
+          <span>Add a New Sighting</span>
+        </h3>
+
+        <div>
+          <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Species *</label>
+          <input list="species-datalist" id="log-species" required placeholder="e.g. Powerful Owl or Superb Fairy-wren"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-sandstone-300 text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          <datalist id="species-datalist"></datalist>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Suburb / Hotspot *</label>
+          <input list="hotspot-datalist" id="log-location" required placeholder="e.g. Balls Head Reserve or Oatley Park"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-sandstone-300 text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          <datalist id="hotspot-datalist"></datalist>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Date *</label>
+            <input id="log-date" type="date" required class="w-full px-2.5 py-2 rounded-xl border border-sandstone-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          </div>
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Time</label>
+            <input id="log-time" type="time" class="w-full px-2.5 py-2 rounded-xl border border-sandstone-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          </div>
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Count</label>
+            <input id="log-count" type="number" min="1" value="1" class="w-full px-2.5 py-2 rounded-xl border border-sandstone-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Field Notes</label>
+          <textarea id="log-notes" rows="2" placeholder="Behaviour, call heard, roost height (keep owl notes general — no exact nest trees)..."
+            class="w-full px-3.5 py-2 rounded-xl border border-sandstone-300 text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-eucalyptus-900 text-sandstone-50 font-semibold text-sm hover:bg-eucalyptus-800 transition-colors shadow-sm flex items-center justify-center gap-2">
+          <i data-lucide="save" class="w-4 h-4 text-ochre-300"></i>
+          <span>Save Sighting to Notebook</span>
+        </button>
+      </form>
+
+      <!-- Log List -->
+      <div class="lg:col-span-7 bg-white border border-sandstone-300 rounded-2xl p-6 shadow-md flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <h3 class="font-display text-xl font-bold text-eucalyptus-900">Your Saved Entries</h3>
+            <span id="log-count-pill" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-eucalyptus-100 text-eucalyptus-900">0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="log-filter-input" type="text" placeholder="Filter entries..."
+              class="px-3 py-1.5 rounded-lg border border-sandstone-300 text-xs focus:outline-none focus:ring-2 focus:ring-ochre-400">
+            <button id="log-owls-only-btn" class="px-3 py-1.5 rounded-lg border border-sandstone-300 text-xs font-medium text-eucalyptus-800 hover:bg-eucalyptus-100 transition-colors">Owls Only</button>
+            <button id="log-export-csv-btn" class="px-3 py-1.5 rounded-lg border border-sandstone-300 text-xs font-medium text-eucalyptus-800 hover:bg-ochre-100 transition-colors">Export CSV</button>
+          </div>
+        </div>
+
+        <div id="sightings-list" class="space-y-3 flex-1"></div>
+        <div id="sightings-empty" class="text-center py-12 border border-dashed border-sandstone-300 rounded-xl bg-sandstone-50">
+          <div class="text-3xl mb-2">📓</div>
+          <p class="font-display text-lg text-eucalyptus-900">No sightings logged yet</p>
+          <p class="text-xs text-eucalyptus-700/80 mt-1 max-w-xs mx-auto">Use the form on the left after your next walk at Balls Head, Berry Island, or Oatley Park.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Fun "Who's That Bird?" Quiz -->
+  <section id="quiz" class="bg-sandstone-200/70 border-t border-sandstone-300 py-16 sm:py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-8">
+        <span class="text-xs uppercase tracking-[0.16em] font-semibold text-ochre-500">Field Skills Game</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-eucalyptus-900 mt-1">Who's That Bird?</h2>
+        <p class="text-eucalyptus-800/80 mt-2 text-sm sm:text-base">
+          Test your Sydney bird ID from a blurred snapshot, call clue, and habitat hint. Answer to reveal the photo!
+        </p>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-sandstone-300 shadow-xl overflow-hidden">
+        <div class="px-5 py-3 bg-eucalyptus-900 text-sandstone-50 flex items-center justify-between text-xs font-semibold">
+          <div class="flex items-center gap-4">
+            <span>Score: <span id="quiz-score" class="text-ochre-300">0</span></span>
+            <span>Streak: <span id="quiz-streak" class="text-emerald-300">0</span> 🔥</span>
+            <span class="hidden sm:inline text-sandstone-200/70">Answered: <span id="quiz-total">0</span></span>
+          </div>
+          <button id="quiz-reset-btn" class="text-sandstone-200 hover:text-ochre-300 underline underline-offset-2">Reset</button>
+        </div>
+
+        <div class="grid md:grid-cols-12 gap-0">
+          <div class="md:col-span-5 relative bg-eucalyptus-950 aspect-[4/3] md:aspect-auto md:min-h-[300px] overflow-hidden">
+            <img id="quiz-img" src="" alt="Mystery Sydney bird" class="w-full h-full object-cover quiz-blur">
+            <span id="quiz-img-overlay" class="absolute inset-0 flex items-center justify-center bg-eucalyptus-950/25 pointer-events-none">
+              <span class="w-14 h-14 rounded-full bg-eucalyptus-900/90 border-2 border-ochre-300 text-ochre-300 flex items-center justify-center font-display text-2xl font-bold shadow-lg">?</span>
+            </span>
+          </div>
+          <div class="md:col-span-7 p-6 flex flex-col justify-between">
+            <div>
+              <div class="text-xs uppercase tracking-wider font-semibold text-ochre-500 mb-2">Field Clue</div>
+              <p id="quiz-clue" class="text-sm sm:text-base text-eucalyptus-900 leading-relaxed mb-4"></p>
+              <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <div id="quiz-feedback" class="hidden mt-5 p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed"></div>
+
+            <div class="mt-5 flex justify-end">
+              <button id="quiz-next-btn" class="hidden inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-eucalyptus-900 text-sandstone-50 text-sm font-semibold hover:bg-eucalyptus-800 transition-colors">
+                <span>Next Mystery Bird</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-eucalyptus-950 text-sandstone-200/80 py-10 border-t border-eucalyptus-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <div>
+        <span class="font-display font-bold text-sandstone-50 text-base">Sydney Birding</span>
+        <p class="mt-1">Built for local birders around North Sydney, Milsons Point &amp; Lugarno. Photos via Wikimedia Commons CC licenses.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <a href="https://ebird.org/australia/hotspots" target="_blank" rel="noopener noreferrer" class="hover:text-ochre-300 transition-colors">eBird Australia</a>
+        <a href="https://birdlife.org.au/projects/powerful-owl-project/" target="_blank" rel="noopener noreferrer" class="hover:text-ochre-300 transition-colors">BirdLife Powerful Owl Project</a>
+        <a href="https://www.oatleyflorafauna.org.au/index.php/powerful-owls/" target="_blank" rel="noopener noreferrer" class="hover:text-ochre-300 transition-colors">Oatley Flora &amp; Fauna</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bird Detail Modal -->
+  <div id="bird-modal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-eucalyptus-950/70 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-sandstone-300 animate-fade-in">
+      <div id="bird-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Live eBird API Key Modal -->
+  <div id="api-modal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-eucalyptus-950/70 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-sandstone-300 animate-fade-in">
+      <div class="flex items-start justify-between gap-4 mb-4">
+        <div>
+          <span class="text-xs uppercase tracking-[0.14em] font-semibold text-ochre-500">Optional Live Data</span>
+          <h3 class="font-display text-2xl font-bold text-eucalyptus-900">Connect Live eBird API Key</h3>
+        </div>
+        <button id="close-api-modal-btn" aria-label="Close" class="p-1.5 rounded-lg text-eucalyptus-700 hover:bg-sandstone-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs sm:text-sm text-eucalyptus-800/85 leading-relaxed mb-4">
+        Enter a free eBird API v2 key to fetch live sightings from <code class="bg-sandstone-200 px-1.5 py-0.5 rounded text-xs">api.ebird.org/v2/data/obs/geo/recent</code> for Sydney, Milsons Point, or Lugarno. Your key is stored <strong>only</strong> in your browser's local storage.
+      </p>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">eBird API v2 Key</label>
+          <input id="ebird-key-input" type="password" placeholder="Paste your eBird API token..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-sandstone-300 text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+          <a href="https://ebird.org/api/keygen" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-semibold text-ochre-500 hover:underline mt-1.5">
+            <span>Request a free key at eBird</span>
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-eucalyptus-800 mb-1">Target Coordinates</label>
+          <select id="ebird-modal-coords" class="w-full px-3.5 py-2.5 rounded-xl border border-sandstone-300 text-sm focus:outline-none focus:ring-2 focus:ring-ochre-400">
+            <option value="-33.845,151.211,Milsons Point & North Sydney">Milsons Point (−33.845, 151.211 · 10 km)</option>
+            <option value="-33.987,151.045,Lugarno & Georges River">Lugarno (−33.987, 151.045 · 10 km)</option>
+            <option value="-33.868,151.209,Greater Sydney">Greater Sydney (−33.868, 151.209 · 15 km)</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button id="clear-api-key-btn" class="text-xs font-semibold text-rose-700 hover:underline">Remove Saved Key</button>
+          <div class="flex items-center gap-2">
+            <button id="cancel-api-modal-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-eucalyptus-800 hover:bg-sandstone-200">Cancel</button>
+            <button id="save-fetch-api-btn" class="px-5 py-2 rounded-xl bg-eucalyptus-900 text-sandstone-50 text-sm font-semibold hover:bg-eucalyptus-800 transition-colors">Save &amp; Fetch Live</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED DATA: 17 ICONIC SYDNEY BIRDS
+    //    All Wikimedia Commons filenames verified from tool results.
+    // =========================================================================
+    const BIRDS = [
+      {
+        id: 'powerful-owl',
+        name: 'Powerful Owl',
+        scientific: 'Ninox strenua',
+        category: 'Nocturnal',
+        tags: ['milsons', 'lugarno', 'Nocturnal', 'Bushland'],
+        status: 'Vulnerable (NSW)',
+        statusColor: 'amber',
+        size: '50–60 cm · Wingspan to 140 cm',
+        habitat: 'Tall open eucalyptus forest, shaded urban gullies & wooded parks',
+        call: 'Deep, slow, resonant "whoo-hoo" echoing at dusk and night',
+        bestTime: 'Dusk to dawn (listen for calls) or quiet daytime roost scan',
+        idTips: 'Huge yellow eyes, relatively small hawk-like head, bold dark-brown chevrons across pale chest, massive talons.',
+        funFact: 'Pairs mate for life (often 30+ years) and hunt medium-sized prey such as ringtail and brushtail possums or flying-foxes.',
+        hotspots: ['Balls Head / Berry Island corridor', 'Oatley Park', 'Lane Cove NP', 'Centennial Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Powerful_Owl_-_Sydney_Olympic_Park,_New_South_Wales.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/powowl1',
+        accent: '#4B5563'
+      },
+      {
+        id: 'superb-fairywren',
+        name: 'Superb Fairy-wren',
+        scientific: 'Malurus cyaneus',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '14 cm · 8–13 g',
+        habitat: 'Dense native undergrowth, park edges & coastal scrub',
+        call: 'Rapid high-pitched rippling trill and sharp "chit" alarm notes',
+        bestTime: 'Early morning & late afternoon along grassy edges',
+        idTips: 'Breeding males flash electric cobalt-blue cap and cheeks; females and non-breeding males are soft warm brown with cocked tails.',
+        funFact: 'Cooperative breeders whose family helpers teach chicks a vocal "password" to help keep brood-parasitic cuckoos out.',
+        hotspots: ['Balls Head Reserve', 'Royal Botanic Garden', 'Oatley Park', 'Bicentennial Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Malurus_cyaneus_cyanochlamys_.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/supfai1',
+        accent: '#0284C7'
+      },
+      {
+        id: 'laughing-kookaburra',
+        name: 'Laughing Kookaburra',
+        scientific: 'Dacelo novaeguineae',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '40–47 cm',
+        habitat: 'Eucalyptus woodland, suburban parks & backyard gums',
+        call: 'Iconic manic chorus of rolling laughter at dawn and dusk',
+        bestTime: 'Sunrise chorus and late afternoon on open perches',
+        idTips: 'Stocky brown-and-cream body, dark eye-stripe, heavy dagger-like bill, subtle sky-blue speckles on the wing.',
+        funFact: 'The largest kingfisher species by body mass — classic Hollywood films often used its call as a jungle background track.',
+        hotspots: ['Balls Head Reserve', 'Berry Island', 'Oatley Park', 'Lane Cove NP'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Dacelo_novaeguineae_waterworks.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/laugko1',
+        accent: '#92400E'
+      },
+      {
+        id: 'rainbow-lorikeet',
+        name: 'Rainbow Lorikeet',
+        scientific: 'Trichoglossus moluccanus',
+        category: 'Parrots',
+        tags: ['milsons', 'lugarno', 'Parrots'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '25–30 cm',
+        habitat: 'Flowering eucalypts, bottlebrush, urban gardens & parks',
+        call: 'Loud, screeching flight calls and nonstop chattering in roost trees',
+        bestTime: 'All day; dramatic noisy roost gatherings right before dusk',
+        idTips: 'Electric blue head, orange-red breast, vivid green wings, bright red bill, and long pointed tail in flight.',
+        funFact: 'Their brush-tipped tongues act like tiny mops to harvest nectar and pollen from native blossoms.',
+        hotspots: ['Bradfield Park', 'Wendy\'s Secret Garden', 'Evatt Park', 'Centennial Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Rainbow_lorikeet_(Trichoglossus_moluccanus_moluccanus)_Sydney.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/species/railor5',
+        accent: '#EA580C'
+      },
+      {
+        id: 'tawny-frogmouth',
+        name: 'Tawny Frogmouth',
+        scientific: 'Podargus strigoides',
+        category: 'Nocturnal',
+        tags: ['milsons', 'lugarno', 'Nocturnal', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '35–53 cm',
+        habitat: 'Wooded parks, street trees & quiet bushland edges',
+        call: 'Soft, continuous low "oom-oom-oom" pulse after dark',
+        bestTime: 'Daytime roost spotting (look closely at horizontal dead branches!)',
+        idTips: 'Not a true owl! Wide frog-like bill, yellow eyes, silver-grey bark-like plumage. Freezes straight upward when camouflaging.',
+        funFact: 'They catch beetles, frogs, and mice by pouncing silently from low perches — using their weak feet rather than owl talons.',
+        hotspots: ['Cremorne Point', 'Berry Island Reserve', 'Myles Dunphy Reserve', 'Centennial Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tawny_Frogmouth_Ryde_Sydney_Australia.JPG?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/tawfro1',
+        accent: '#78716C'
+      },
+      {
+        id: 'satin-bowerbird',
+        name: 'Satin Bowerbird',
+        scientific: 'Ptilonorhynchus violaceus',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '27–33 cm',
+        habitat: 'Shaded gullies, lush rainforest pockets & leafy gardens',
+        call: 'Whirring mechanical buzzes, sharp whistles & clever mimicry',
+        bestTime: 'Morning around sheltered gardens and creek edges',
+        idTips: 'Adult males are glossy blue-black with lilac-blue eyes; females & young males are olive-green with scalloped breasts.',
+        funFact: 'Males spend years reaching full satin plumage and build twig avenues decorated almost exclusively with blue trinkets.',
+        hotspots: ['Wendy\'s Secret Garden', 'Balls Head Reserve', 'Lane Cove NP', 'Oatley Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Satin_bowerbird.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/satbow1',
+        accent: '#1E3A8A'
+      },
+      {
+        id: 'sulphur-crested-cockatoo',
+        name: 'Sulphur-crested Cockatoo',
+        scientific: 'Cacatua galerita',
+        category: 'Parrots',
+        tags: ['milsons', 'lugarno', 'Parrots'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '45–50 cm',
+        habitat: 'Harbour parks, lawns, tall fig trees & woodland canopies',
+        call: 'Raucous, echoing screech across the skyline',
+        bestTime: 'Morning and late afternoon foraging on grassy foreshores',
+        idTips: 'Large snow-white parrot with sweeping yellow crest, heavy dark bill, and broad flapping wings.',
+        funFact: 'Sydney birds famously taught each other how to lift heavy wheelie-bin lids — spreading the trick suburb by suburb.',
+        hotspots: ['Royal Botanic Garden', 'Bradfield Park', 'Centennial Park', 'Oatley Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cacatua_galerita_-Sydney_Harbour.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/succoc',
+        accent: '#CA8A04'
+      },
+      {
+        id: 'eastern-spinebill',
+        name: 'Eastern Spinebill',
+        scientific: 'Acanthorhynchus tenuirostris',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '13–16 cm',
+        habitat: 'Banksia heath, grevillea gardens & sandstone bushland',
+        call: 'Rapid high-pitched "chip-chip-chip" piping call',
+        bestTime: 'Morning around flowering banksias and fuchsias',
+        idTips: 'Long, needle-fine downcurved bill, chestnut throat crescent, black-and-white bib, ruby-red eye.',
+        funFact: 'One of the few Australian songbirds capable of hovering hummingbird-style while sipping nectar from tubular flowers.',
+        hotspots: ['Balls Head Reserve', 'North Head Sanctuary', 'Georges River NP', 'Myles Dunphy Reserve'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Acanthorhynchus_tenuirostris_female.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/easspi1',
+        accent: '#B45309'
+      },
+      {
+        id: 'black-swan',
+        name: 'Black Swan',
+        scientific: 'Cygnus atratus',
+        category: 'Waterbirds',
+        tags: ['Waterbirds', 'lugarno'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '110–140 cm · Wingspan 160–200 cm',
+        habitat: 'Freshwater lakes, park ponds & sheltered estuarine bays',
+        call: 'Musical trumpeting bugle call, often heard at dusk or in flight',
+        bestTime: 'Early morning calm water at Centennial or Olympic Park',
+        idTips: 'Sooty-black plumage with striking white wingtips visible in flight, bright red bill tipped with a white band.',
+        funFact: 'Unlike many Northern Hemisphere swans, Australian Black Swans are nomadic and travel widely after inland rain.',
+        hotspots: ['Centennial Parklands', 'Bicentennial Park', 'Salt Pan Creek'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/The_black_swan_(Cygnus_atratus)_(31950151475).jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/blkswa',
+        accent: '#1F2937'
+      },
+      {
+        id: 'royal-spoonbill',
+        name: 'Royal Spoonbill',
+        scientific: 'Platalea regia',
+        category: 'Waterbirds',
+        tags: ['Waterbirds', 'lugarno'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '74–81 cm',
+        habitat: 'Shallow wetlands, tidal mudflats, mangroves & park ponds',
+        call: 'Mostly silent; occasional soft grunts near nesting colonies',
+        bestTime: 'Low tide along mudflats and calm mornings at ponds',
+        idTips: 'All-white wading bird with unmistakable jet-black spoon-shaped bill and long black legs. Trailing white nape plumes in breeding season.',
+        funFact: 'Feeds by sweeping its open bill side to side underwater — snapping shut instantly when touch sensors detect a shrimp or fish.',
+        hotspots: ['Bicentennial Park', 'Salt Pan Creek', 'Centennial Parklands', 'Georges River NP'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Royal_Spoonbill_(Platalea_regia)_-Fogg_Dam.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/royspo1',
+        accent: '#475569'
+      },
+      {
+        id: 'white-bellied-sea-eagle',
+        name: 'White-bellied Sea-Eagle',
+        scientific: 'Haliaeetus leucogaster',
+        category: 'Waterbirds',
+        tags: ['milsons', 'lugarno', 'Waterbirds'],
+        status: 'Vulnerable (NSW)',
+        statusColor: 'amber',
+        size: '75–85 cm · Wingspan 180–220 cm',
+        habitat: 'Sydney Harbour headlands, Parramatta River & Georges River',
+        call: 'Loud goose-like honking "ank-ank-ank" duets over territory',
+        bestTime: 'Mid-morning thermals along harbour cliffs or river bends',
+        idTips: 'Soars with wings held in a distinct upward shallow V; crisp white head and belly contrast with slate-grey wings.',
+        funFact: 'Monogamous pairs famously nest at Sydney Olympic Park — monitored live each season by BirdLife Southern NSW\'s EagleCAM.',
+        hotspots: ['Bicentennial Park', 'Kamay Botany Bay', 'Balls Head Reserve', 'Georges River NP'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/White-bellied_Sea-Eagle_(Haliaeetus_leucogaster).jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/wbseag1',
+        accent: '#334155'
+      },
+      {
+        id: 'azure-kingfisher',
+        name: 'Azure Kingfisher',
+        scientific: 'Ceyx azureus',
+        category: 'Waterbirds',
+        tags: ['lugarno', 'Waterbirds'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '17–19 cm',
+        habitat: 'Shaded creeks, mangrove channels & quiet wooded rivers',
+        call: 'Sharp, high "peep-peep" zipping low over the water',
+        bestTime: 'Early morning quiet tide along shaded creek banks',
+        idTips: 'Intense deep cobalt-blue upperparts, vivid rufous-orange belly, tiny white neck patch, long black spear bill.',
+        funFact: 'Watch for a flash of electric blue darting inches above the water — they often bob their head excitedly before diving.',
+        hotspots: ['Salt Pan Creek', 'Lane Cove NP', 'Oatley Park', 'Georges River NP'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Alcedo_azurea_-_Julatten.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/azukin1',
+        accent: '#1D4ED8'
+      },
+      {
+        id: 'gang-gang-cockatoo',
+        name: 'Gang-gang Cockatoo',
+        scientific: 'Callocephalon fimbriatum',
+        category: 'Parrots',
+        tags: ['Parrots', 'Bushland'],
+        status: 'Endangered (EPBC)',
+        statusColor: 'rose',
+        size: '32–37 cm',
+        habitat: 'Cool tall eucalyptus forest & leafy northern/southern ridges',
+        call: 'Comical creaking sound like a rusty gate hinge',
+        bestTime: 'Autumn–winter visits to outer suburbs and wooded gullies',
+        idTips: 'Slate-grey cockatoo; males sport a striking fiery scarlet head and wispy curling crest. Females are scalloped softly in peach and yellow.',
+        funFact: 'Very quiet eaters — listen for falling chewed gum nuts and seed pods fluttering down from the canopy.',
+        hotspots: ['Lane Cove NP', 'Upper North Shore edges', 'Outer Georges River corridors'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Callocephalon_fimbriatum_(pair)_-NSW_-Australia-8.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/gagcoc1',
+        accent: '#DC2626'
+      },
+      {
+        id: 'channel-billed-cuckoo',
+        name: 'Channel-billed Cuckoo',
+        scientific: 'Scythrops novaehollandiae',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '58–66 cm',
+        habitat: 'Tall fig trees, leafy suburbs & river corridors (spring–summer)',
+        call: 'Deafening, prehistoric screaming "gawk-gawk-gawk" overhead',
+        bestTime: 'September to February (peak summer migrant!)',
+        idTips: 'World\'s largest cuckoo — pale grey body, long barred tail, huge curved pale bill, red eye-ring. Often chased by currawongs.',
+        funFact: 'Migrates south from Indonesia and Papua New Guinea each spring to lay eggs in the nests of Pied Currawongs and magpies.',
+        hotspots: ['Oatley Park', 'Balls Head Reserve', 'Royal Botanic Garden', 'Gannons Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Scythrops_novaehollandiae_Townsville.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/chbcuc2',
+        accent: '#64748B'
+      },
+      {
+        id: 'pied-currawong',
+        name: 'Pied Currawong',
+        scientific: 'Strepera graculina',
+        category: 'Bushland',
+        tags: ['milsons', 'lugarno', 'Bushland'],
+        status: 'Least Concern',
+        statusColor: 'emerald',
+        size: '42–50 cm',
+        habitat: 'Parks, bushland, leafy streets & garden canopies',
+        call: 'Melodious echoing "curra-wong, curra-wong" ringing through trees',
+        bestTime: 'Year-round, especially vocal in early mornings and winter flocks',
+        idTips: 'Sleek charcoal-black bird with bright golden-yellow eyes, white wing patches, and white tail base/tip.',
+        funFact: 'Clever omnivores whose iconic call gave them their name — they also help disperse native seeds across Sydney bushland.',
+        hotspots: ['Royal Botanic Garden', 'Wendy\'s Secret Garden', 'Balls Head', 'Evatt Park'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Strepera_graculina,_Pied_Currawong,_Sydney.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/piecur1',
+        accent: '#374151'
+      },
+      {
+        id: 'glossy-black-cockatoo',
+        name: 'Glossy Black-Cockatoo',
+        scientific: 'Calyptorhynchus lathami',
+        category: 'Parrots',
+        tags: ['Parrots', 'Bushland'],
+        status: 'Vulnerable (NSW)',
+        statusColor: 'amber',
+        size: '46–51 cm',
+        habitat: 'She-oak (Allocasuarina) woodlands & sandstone gullies',
+        call: 'Soft, wheezy, mournful creak (much gentler than Yellow-tailed)',
+        bestTime: 'Late afternoon near she-oak stands — look for chewed cones below',
+        idTips: 'Smallest black-cockatoo; compact smoky-brown head, bulbous bill, crimson-red tail panels (barred orange/yellow in females).',
+        funFact: 'Picky specialists that feed almost exclusively on Allocasuarina cones — always peeling them with their left foot!',
+        hotspots: ['Outer sandstone ridges', 'Northern/Southern Sydney bushland corridors'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Calyptorhynchus_lathami_-Mount_Ainslie,_Canberra,_Australia_-male-8_(1).jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/glbcoc1',
+        accent: '#991B1B'
+      },
+      {
+        id: 'regent-honeyeater',
+        name: 'Regent Honeyeater',
+        scientific: 'Anthochaera phrygia',
+        category: 'Bushland',
+        tags: ['Bushland'],
+        status: 'Critically Endangered',
+        statusColor: 'rose',
+        size: '20–24 cm',
+        habitat: 'Box-ironbark & coastal swamp mahogany blossom corridors',
+        call: 'Soft, bubbling metallic bell-like notes (now rarely learned in wild)',
+        bestTime: 'Rare vagrant — report any confirmed sighting to BirdLife immediately',
+        idTips: 'Spectacular black-and-gold scalloped plumage, bare pinkish warty eye patch, bright yellow edging on wing and tail.',
+        funFact: 'Fewer than ~300–400 remain in the wild; Taronga Zoo in Sydney leads captive breeding & release programs to help save them.',
+        hotspots: ['Historical Greater Sydney blossom events (rarely sighted)'],
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Anthochaera_phrygia_350275128.jpg?width=800',
+        ebirdUrl: 'https://ebird.org/australia/species/reghon1',
+        accent: '#D97706'
+      }
+    ];
+
+    // =========================================================================
+    // 2. VERIFIED DATA: 30 SYDNEY BIRDWATCHING HOTSPOTS
+    //    Coordinates & Wikimedia Commons photos verified via live search.
+    // =========================================================================
+    const HOTSPOTS = [
+      // ── Near Milsons Point / Lower North Shore (8 primary) ─────────────────
+      {
+        id: 'balls-head',
+        name: 'Balls Head Reserve',
+        region: 'Near Milsons Point',
+        lat: -33.8467, lng: 151.1950,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Balls_Head_Reserve_Sydney_Panoramic.jpg?width=800',
+        imgCaption: 'Balls Head Reserve panorama, Waverton',
+        distance: '~2 km west of Milsons Point (Waverton)',
+        difficulty: 'Easy–Moderate (bush tracks & steps)',
+        bestTime: 'Early morning or dusk for honeyeaters & owls',
+        targets: ['Powerful Owl', 'Superb Fairy-wren', 'Laughing Kookaburra', 'Satin Bowerbird', 'Eastern Spinebill', 'Channel-billed Cuckoo'],
+        access: 'Free parking on Balls Head Dr or 15 min walk from Waverton Station. Toilets & Coal Loader cafe nearby.',
+        notes: 'Remnant Sydney Harbour bushland (Yerroulbine) with Sydney red gums, she-oaks, and Aboriginal rock engravings.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'berry-island',
+        name: 'Berry Island Reserve',
+        region: 'Near Milsons Point',
+        lat: -33.8397, lng: 151.1890,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Berry_Island_Reserve,_Sydney_Harbour_-_panoramio.jpg?width=800',
+        imgCaption: 'Berry Island Reserve, Wollstonecraft',
+        distance: '~2.5 km west of Milsons Point (Wollstonecraft)',
+        difficulty: 'Easy (750m Gadyan Track loop)',
+        bestTime: 'Dawn–9am · Quiet weekday mornings',
+        targets: ['Laughing Kookaburra', 'Tawny Frogmouth', 'Powerful Owl', 'Eastern Spinebill', 'Rainbow Lorikeet'],
+        access: 'Free street parking on Shirley Rd; 10 min walk from Wollstonecraft Station. Playground & picnic lawn.',
+        notes: 'Linked by an isthmus to the mainland; North Sydney Council runs regular free bird survey walks pairing Berry Island & Balls Head.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'wendys-garden',
+        name: "Wendy Whiteley's Secret Garden",
+        region: 'Near Milsons Point',
+        lat: -33.8438, lng: 151.2082,
+        img: "https://commons.wikimedia.org/wiki/Special:FilePath/Wendy_Whiteley%27s_Secret_Garden.jpg?width=800",
+        imgCaption: "Wendy Whiteley's Secret Garden, Lavender Bay",
+        distance: '~500m from Milsons Point (Lavender Bay)',
+        difficulty: 'Easy (terraced garden paths & stairs)',
+        bestTime: 'Early morning before crowds',
+        targets: ['Satin Bowerbird', 'Rainbow Lorikeet', 'Pied Currawong', 'Superb Fairy-wren', 'Australian Brush-turkey'],
+        access: '5 min walk from Milsons Point Station or Lavender Bay ferry wharf. Street parking limited.',
+        notes: 'Lush terraced sanctuary draped in fig trees right below Clark Park overlooking the Harbour Bridge.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'cremorne-point',
+        name: 'Cremorne Point',
+        region: 'Near Milsons Point',
+        lat: -33.8481, lng: 151.2308,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cremorne_Point_-_panoramio.jpg?width=800',
+        imgCaption: 'Cremorne Point foreshore reserve',
+        distance: '~2 km east of Milsons Point',
+        difficulty: 'Easy (paved foreshore walk)',
+        bestTime: 'Sunrise harbour walk or late afternoon',
+        targets: ['Tawny Frogmouth', 'Rainbow Lorikeet', 'Laughing Kookaburra', 'Cormorants', 'Silver Gull'],
+        access: 'Catch the F6 ferry from Circular Quay to Cremorne Point Wharf or walk the harbour foreshore path.',
+        notes: 'Quiet garden-fringed peninsula with Robertson Point Lighthouse and sheltered eucalyptus pockets.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'bradfield-park',
+        name: 'Bradfield Park Foreshore',
+        region: 'Near Milsons Point',
+        lat: -33.8475, lng: 151.2126,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Bradfield_Park_under_the_Sydney_Harbour_Bridge_at_Milsons_Point.jpg?width=800',
+        imgCaption: 'Bradfield Park under the Harbour Bridge',
+        distance: 'Right at Milsons Point Station',
+        difficulty: 'Easy (flat paved foreshore)',
+        bestTime: 'Late afternoon for lorikeets & harbour flyovers',
+        targets: ['Rainbow Lorikeet', 'Sulphur-crested Cockatoo', 'Pied Currawong', 'White-faced Heron'],
+        access: 'Direct access from Milsons Point Station & Wharf. Cafes and open lawns right under the Bridge.',
+        notes: 'Quick lunch-break birding spot pairing fig-tree chatterers with harbour waterbirds and occasional sea-eagle flyovers.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'smoothey-park',
+        name: 'Smoothey Park & Gore Cove Track',
+        region: 'Near Milsons Point',
+        lat: -33.8294, lng: 151.1926,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Australia_lower_north_shore_gore_cove.jpg?width=800',
+        imgCaption: 'Gore Cove bushland corridor, Wollstonecraft',
+        distance: '~2.7 km NW of Milsons Point (Wollstonecraft)',
+        difficulty: 'Easy–Moderate (shaded valley boardwalk & steps)',
+        bestTime: 'Early morning · Great after light rain',
+        targets: ['Powerful Owl', 'Satin Bowerbird', 'Eastern Spinebill', 'Golden Whistler', 'Sacred Kingfisher', 'White-browed Scrubwren'],
+        access: 'Entrance steps right outside Wollstonecraft Station (Milray Ave). Links straight down to Berry Island Reserve.',
+        notes: 'Surprisingly wild rainforest-like gully with tree ferns, mangrove flats at Gore Cove, and one of the Lower North Shore’s best small-bird corridors.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'sirius-cove',
+        name: 'Sirius Cove Reserve',
+        region: 'Near Milsons Point',
+        lat: -33.8396, lng: 151.2379,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Little_Sirius_Cove_beach_June_2015.jpg?width=800',
+        imgCaption: 'Little Sirius Cove shoreline, Mosman',
+        distance: '~2.8 km east of Milsons Point (Mosman)',
+        difficulty: 'Easy (flat reserve & shoreline paths)',
+        bestTime: 'Morning before dog-walking peak',
+        targets: ['Rainbow Lorikeet', 'Laughing Kookaburra', 'Eastern Spinebill', 'Silver Gull', 'Australian Brush-turkey', 'Cormorants'],
+        access: 'Parking off Sirius Cove Rd or walk east from Cremorne Point along the Harbour foreshore track.',
+        notes: 'Sheltered Mosman amphitheatre backed by angophora bushland and leading directly toward Taronga and Bradleys Head.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'middle-head',
+        name: 'Middle Head & Chowder Bay',
+        region: 'Near Milsons Point',
+        lat: -33.8260, lng: 151.2633,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Chowder_Bay_Mosman.jpg?width=800',
+        imgCaption: 'Chowder Bay & Middle Head headland, Mosman',
+        distance: '~5.5 km east of Milsons Point (Mosman)',
+        difficulty: 'Easy–Moderate (3.5 km Gubbuh Gubbuh loop)',
+        bestTime: 'Sunrise for coastal raptors & heath honeyeaters',
+        targets: ['White-bellied Sea-Eagle', 'Peregrine Falcon', 'New Holland Honeyeater', 'Eastern Spinebill', 'Superb Fairy-wren', 'Pied Cormorant'],
+        access: 'Bus 238 to Chowder Bay or paid parking along Middle Head Rd. Cafes and toilets at Clifton Gardens / Chowder Bay.',
+        notes: 'Historic headland bushland above Sydney Harbour with panoramic vantage points for soaring sea-eagles and dense banksia scrub.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots',
+        extraRegion: 'Coast & Bush'
+      },
+
+      // ── Near Lugarno / Georges River / South (8 primary) ───────────────────
+      {
+        id: 'oatley-park',
+        name: "Oatley Park & Frog's Hollow",
+        region: 'Near Lugarno',
+        lat: -33.9834, lng: 151.0590,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Oatley_Park,_New_South_Wales.jpg?width=800',
+        imgCaption: 'Oatley Park bushland headland',
+        distance: '~2 km east of Lugarno (Oatley)',
+        difficulty: 'Easy–Moderate (6km loop w/ Lime Kiln Bay)',
+        bestTime: 'Early morning · Weekdays are quieter',
+        targets: ['Powerful Owl', 'Superb Fairy-wren', 'Channel-billed Cuckoo', 'Pacific Baza', 'Dollarbird', 'Sacred Kingfisher'],
+        access: 'Parking off Dame Mary Gilmore Rd, Jinna Rd, or Pamela Ave. 20–30 min walk from Oatley Station.',
+        notes: "Premier St George birding gem! Frog's Hollow is a well-known Powerful Owl territory; Lime Kiln Bay brings wetland waders.",
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'gannons-park',
+        name: 'Gannons Park',
+        region: 'Near Lugarno',
+        lat: -33.9714, lng: 151.0561,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Gannons_Park,_Lugarno.jpg?width=800',
+        imgCaption: 'Gannons Park, Lugarno / Peakhurst',
+        distance: '~1.5 km north of Lugarno (Peakhurst)',
+        difficulty: 'Easy (open park & woodland edges)',
+        bestTime: 'Morning after rain or spring blossom',
+        targets: ['Channel-billed Cuckoo', 'Eastern Rosella', 'Rainbow Lorikeet', 'Superb Fairy-wren', 'Noisy Miner'],
+        access: 'Easy parking along Isaac St / Pindari Rd, Peakhurst. Flat family-friendly paths.',
+        notes: 'Blends sports fields with regenerating canopy corridors — frequent starting point for Birding NSW local outings.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'evatt-park',
+        name: 'H.V. Evatt Memorial Park',
+        region: 'Near Lugarno',
+        lat: -33.9815, lng: 151.0439,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/HV_Evatt_Park_01.jpg?width=800',
+        imgCaption: 'H.V. Evatt Memorial Park, Lugarno',
+        distance: 'Right in Lugarno (Forest Rd)',
+        difficulty: 'Easy (parkland to bayside track)',
+        bestTime: 'Morning · Quiet weekdays',
+        targets: ['Rainbow Lorikeet', 'Pied Currawong', 'Laughing Kookaburra', 'Pacific Black Duck', 'Welcome Swallow'],
+        access: 'Car park off 1116 Forest Rd, Lugarno. Connects south toward Webbs Dam & the Georges River.',
+        notes: 'Local favourite mixing open grassy spaces, Webbs Dam bioretention wetland, and bushland sloping down to the river.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'salt-pan-creek',
+        name: 'Salt Pan Creek Wetlands',
+        region: 'Near Lugarno',
+        lat: -33.9685, lng: 151.0410,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Padstow_salt_pan_creek_walk.jpg?width=800',
+        imgCaption: 'Salt Pan Creek boardwalk, Padstow / Peakhurst',
+        distance: '~2 km northwest of Lugarno',
+        difficulty: 'Easy (boardwalks & riverside trails)',
+        bestTime: 'Low tide morning or late afternoon',
+        targets: ['Royal Spoonbill', 'Azure Kingfisher', 'Striated Heron', 'White-faced Heron', 'Black Swan'],
+        access: 'Access along Henry Lawson Dr & Peakhurst/Padstow boardwalk reserves. Bring insect repellent.',
+        notes: 'High-conservation mangrove & saltmarsh corridor feeding the Georges River — superb for stealthy herons and kingfishers.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'myles-dunphy',
+        name: 'Myles Dunphy Reserve',
+        region: 'Near Lugarno',
+        lat: -33.9812, lng: 151.0748,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Jewfish_Bay_Baths,_also_known_as_Oatley_Park_Baths_01.jpg?width=800',
+        imgCaption: 'Jewfish Bay bordering Myles Dunphy Reserve, Oatley',
+        distance: '~3 km east of Lugarno (Oatley)',
+        difficulty: 'Moderate (bush tracks & sandstone steps)',
+        bestTime: 'Morning for woodland & ridge birds',
+        targets: ['Southern Boobook', 'Eastern Spinebill', 'Golden Whistler', 'Grey Fantail', 'Tawny Frogmouth'],
+        access: 'Close to Oatley Station (near Oatley Bowling Club). Check Georges River Council notices for track access.',
+        notes: 'Important remnant flora refuge linking sandstone ridge woodland down to extensive Jewfish Bay mangroves.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'georges-river-np',
+        name: 'Georges River National Park',
+        region: 'Near Lugarno',
+        lat: -33.9828, lng: 151.0320,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Georges_River_National_Park.jpg?width=800',
+        imgCaption: 'Georges River National Park shoreline',
+        distance: '~2 km west of Lugarno (Picnic Point / Revesby)',
+        difficulty: 'Easy–Moderate (waterfront & woodland trails)',
+        bestTime: 'Open 6am–7:30pm (daylight saving)',
+        targets: ['Royal Spoonbill', 'White-bellied Sea-Eagle', 'Eastern Spinebill', 'Azure Kingfisher', 'Crimson Rosella'],
+        access: "Henry Lawson Dr, Picnic Point. $8 vehicle entry fee (coin or Park'nPay app).",
+        notes: '180 native bird species recorded (incl. 59 waterbirds) across sandstone woodland, mangroves, and river bends.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'carss-bush-park',
+        name: 'Carss Bush Park',
+        region: 'Near Lugarno',
+        lat: -33.9900, lng: 151.1170,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/CarssparkS2.jpg?width=800',
+        imgCaption: 'Carss Bush Park foreshore on Kogarah Bay',
+        distance: '~6.5 km east of Lugarno (Carss Park)',
+        difficulty: 'Easy (flat lawns, boardwalk & creek path)',
+        bestTime: 'Morning low tide along Kogarah Bay',
+        targets: ['White-faced Heron', 'Royal Spoonbill', 'Superb Fairy-wren', 'Rainbow Lorikeet', 'Pied Currawong', 'Little Black Cormorant'],
+        access: 'Free parking off Carwar Ave. Playground, cafe, and flat paths hugging Kogarah Bay.',
+        notes: 'Accessible family birding favourite mixing coastal eucalyptus forest, tidal mudflats, and tranquil creek edges.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'como-pleasure-grounds',
+        name: 'Como Pleasure Grounds & Woronora River',
+        region: 'Near Lugarno',
+        lat: -33.9976, lng: 151.0700,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/2020-10-18_Como_Marina.jpg?width=800',
+        imgCaption: 'Como waterfront along the Georges & Woronora rivers',
+        distance: '~3.2 km SE of Lugarno (across the river)',
+        difficulty: 'Easy (riverfront walk & heritage rail bridge)',
+        bestTime: 'Early morning or golden hour',
+        targets: ['Azure Kingfisher', 'White-bellied Sea-Eagle', 'Chestnut Teal', 'Silver Gull', 'Eastern Spinebill', 'Welcome Swallow'],
+        access: '5 min walk from Como Station (T4 line) or parking off Cremona Rd. Great riverside cafe & shaded picnic tables.',
+        notes: 'Scenic peninsula where the Woronora meets the Georges River — ideal spot to scan for fishing kingfishers and cruising raptors.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+
+      // ── Harbour & City (4 primary) ─────────────────────────────────────────
+      {
+        id: 'royal-botanic-garden',
+        name: 'Royal Botanic Garden Sydney',
+        region: 'Harbour & City',
+        lat: -33.8639, lng: 151.2169,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Sydney_(AU),_Royal_Botanic_Gardens_--_2019_--_3079.jpg?width=800',
+        imgCaption: 'Royal Botanic Garden Sydney overlooking the harbour',
+        distance: '1 train stop or ferry across from Milsons Point',
+        difficulty: 'Easy (flat paved garden loops)',
+        bestTime: '7am opening (Nov–Feb open until 8pm)',
+        targets: ['Powerful Owl', 'Superb Fairy-wren', 'Sulphur-crested Cockatoo', 'Pied Currawong', 'Channel-billed Cuckoo'],
+        access: 'Steps from Circular Quay & Martin Place. Free entry; toilets and cafes throughout.',
+        notes: '30-hectare heritage garden with ponds where Little Black Cormorants nest and big figs hosting summer migrants.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots',
+        extraRegion: 'Near Milsons Point'
+      },
+      {
+        id: 'centennial-park',
+        name: 'Centennial Parklands',
+        region: 'Harbour & City',
+        lat: -33.8989, lng: 151.2319,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Centennial_park_in_Sydney_(02).jpg?width=800',
+        imgCaption: 'Centennial Parklands ponds & paperbarks',
+        distance: 'Eastern Suburbs (~5 km SE of CBD)',
+        difficulty: 'Easy (flat 3.8km Grand Drive loop)',
+        bestTime: '6am–9am around Busbys & Duck Ponds',
+        targets: ['Black Swan', 'Royal Spoonbill', 'Powerful Owl', 'Tawny Frogmouth', 'Sulphur-crested Cockatoo'],
+        access: 'Multiple gates; easy bus/light rail access from CBD. Parking around Grand Drive.',
+        notes: 'Over 130 bird species recorded across 26 hectares of reed-lined ponds, nesting islands, and grand paperbark groves.',
+        ebirdUrl: 'https://ebird.org/hotspot/L945869',
+        ebirdLabel: 'Centennial Park eBird ↗'
+      },
+      {
+        id: 'sydney-park',
+        name: 'Sydney Park (St Peters)',
+        region: 'Harbour & City',
+        lat: -33.9106, lng: 151.1847,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Wetland_area_in_Sydney_Park_April_2026.jpg?width=800',
+        imgCaption: 'Restored wetlands in Sydney Park, St Peters',
+        distance: 'Inner West (~6 km SW of CBD)',
+        difficulty: 'Easy (paved loops & boardwalks)',
+        bestTime: 'Early morning around the lower wetlands',
+        targets: ['Black Swan', 'Royal Spoonbill', 'Superb Fairy-wren', 'Australasian Grebe', 'Dusky Moorhen', 'Hardhead'],
+        access: 'Opposite St Peters Station (T2/T8). Free car parks off Sydney Park Rd & Princes Hwy; popular weekend cafe.',
+        notes: 'Former brickworks transformed into 40+ hectares of undulating hills and multi-tiered wetlands teeming with inner-city waterbirds.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'cooper-park',
+        name: 'Cooper Park (Bellevue Hill)',
+        region: 'Harbour & City',
+        lat: -33.8817, lng: 151.2594,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cooper_park_walk_Sydney.jpg?width=800',
+        imgCaption: 'Shaded creek valley trail in Cooper Park',
+        distance: 'Eastern Suburbs (~5 km east of CBD)',
+        difficulty: 'Easy–Moderate (gully bush track & stairs)',
+        bestTime: 'Morning for owls & small bush birds',
+        targets: ['Powerful Owl', 'Superb Fairy-wren', 'Eastern Spinebill', 'Golden Whistler', 'Laughing Kookaburra', 'Satin Bowerbird'],
+        access: 'Walk in from Bondi Junction Station (10 min) or street park along Bunna Pl / Suttie Rd, Bellevue Hill.',
+        notes: 'Hidden 15-hectare sandstone gully right in the Eastern Suburbs — lush rainforest pocket sheltering roosting owls and wrens.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+
+      // ── Wetlands & West (4 primary) ────────────────────────────────────────
+      {
+        id: 'bicentennial-park',
+        name: 'Bicentennial Park / Sydney Olympic Park',
+        region: 'Wetlands & West',
+        lat: -33.8494, lng: 151.0781,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Bicentennial_Park,_Homebush_Bay.JPG?width=800',
+        imgCaption: 'Bicentennial Park wetlands, Homebush Bay',
+        distance: 'Homebush Bay (~12 km west of CBD)',
+        difficulty: 'Easy (flat sealed paths & bird hide)',
+        bestTime: 'Early morning · Low tide for Waterbird Refuge',
+        targets: ['Black Swan', 'Royal Spoonbill', 'White-bellied Sea-Eagle', 'Superb Fairy-wren', 'Bar-tailed Godwit'],
+        access: 'Concord West Station or free parking near Brickpit Ring Walk / Wentworth Common. Cafe & bike hire.',
+        notes: '150–183+ bird species recorded! Highlights include Lake Belvedere, mangrove boardwalks, and the Waterbird Refuge hide.',
+        ebirdUrl: 'https://ebird.org/australia/hotspot/L2555587',
+        ebirdLabel: 'Sydney Olympic Park eBird ↗'
+      },
+      {
+        id: 'lake-parramatta',
+        name: 'Lake Parramatta Reserve',
+        region: 'Wetlands & West',
+        lat: -33.7900, lng: 151.0075,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/LakeParramatta2019.jpg?width=800',
+        imgCaption: 'Lake Parramatta Reserve, North Parramatta',
+        distance: 'North Parramatta (~22 km NW of CBD)',
+        difficulty: 'Easy–Moderate (4.2 km Lake Circuit)',
+        bestTime: 'Early morning · Autumn & spring migration',
+        targets: ['Azure Kingfisher', 'Powerful Owl', 'Eastern Spinebill', 'Golden Whistler', 'Darter', 'Rainbow Lorikeet'],
+        access: 'Parking off Lackey St, North Parramatta (busy on hot weekends). Cafe, picnic areas & toilets at main entrance.',
+        notes: '73-hectare bushland sanctuary encircling a historic reservoir — tranquil lakeside habitat for kingfishers, honeyeaters, and woodland birds.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'lane-cove-np',
+        name: 'Lane Cove National Park',
+        region: 'Wetlands & West',
+        lat: -33.7836, lng: 151.1390,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Eucalyptus_tree_in_Lane_Cove_National_Park.jpg?width=800',
+        imgCaption: 'Eucalyptus woodland in Lane Cove National Park',
+        distance: 'North Ryde / Lindfield corridor',
+        difficulty: 'Easy–Moderate (riverside & gully trails)',
+        bestTime: 'Open 9am–7pm (vehicle entry); dawn on foot',
+        targets: ['Powerful Owl', 'Azure Kingfisher', 'Laughing Kookaburra', 'Satin Bowerbird', 'Gang-gang Cockatoo'],
+        access: 'Easy walk from North Ryde Metro Station or park off Max Allen Rd, Lindfield.',
+        notes: 'Lush bushland valley slicing right through northern Sydney — dependable spot for bush birds and nocturnal owls.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots',
+        extraRegion: 'Coast & Bush'
+      },
+      {
+        id: 'pitt-town-nr',
+        name: 'Pitt Town Nature Reserve',
+        region: 'Wetlands & West',
+        lat: -33.5898, lng: 150.8537,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Red-kneed_Dotterel_-_Pitt_Town_Lagoon.jpg?width=800',
+        imgCaption: 'Red-kneed Dotterel at Pitt Town Lagoon',
+        distance: 'Hawkesbury Valley (~45 km NW of CBD)',
+        difficulty: 'Easy (flat viewing hide & lagoon edge)',
+        bestTime: 'Early morning · Best in wet seasons',
+        targets: ['Red-kneed Dotterel', 'Black Swan', 'Royal Spoonbill', 'Freckled Duck', 'Glossy Ibis', 'Swamp Harrier'],
+        access: 'Lagoon Rd, Pitt Town Bottoms (near Windsor). Quiet rural parking; bring a spotting scope if you have one.',
+        notes: 'Legendary Hawkesbury freshwater wetland and Sydney’s premier inland refuge for rare ducks, ibis, crakes, and dotterels.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+
+      // ── Coast & Bush (6 primary) ───────────────────────────────────────────
+      {
+        id: 'north-head',
+        name: 'North Head Sanctuary',
+        region: 'Coast & Bush',
+        lat: -33.8150, lng: 151.3011,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cliff_heads,_North_Head_sanctuary,_Manly,_NSW.jpg?width=800',
+        imgCaption: 'North Head Sanctuary coastal cliffs, Manly',
+        distance: 'Manly Peninsula',
+        difficulty: 'Easy–Moderate (cliff & heath tracks)',
+        bestTime: 'Early morning for honeyeaters & seabirds',
+        targets: ['New Holland Honeyeater', 'Eastern Spinebill', 'Little Wattlebird', 'Willy Wagtail', 'Peregrine Falcon'],
+        access: 'Bus 135 from Manly Wharf or parking on North Head Scenic Dr. Visitor centre open weekends 10am–4pm.',
+        notes: 'Dramatic sandstone headland with threatened Eastern Suburbs banksia scrub and a freshwater Hanging Swamp.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'kamay-botany-bay',
+        name: 'Kamay Botany Bay NP (Kurnell)',
+        region: 'Coast & Bush',
+        lat: -34.0194, lng: 151.2258,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Kurnell.JPG?width=800',
+        imgCaption: 'Kamay Botany Bay National Park shoreline, Kurnell',
+        distance: 'Kurnell (~14 km south of CBD)',
+        difficulty: 'Easy–Moderate (coastal tracks & headland)',
+        bestTime: 'Morning · Low tide for shorebirds near Towra',
+        targets: ['Red-necked Stint', 'Whimbrel', 'Peregrine Falcon', 'White-bellied Sea-Eagle', 'New Holland Honeyeater'],
+        access: 'Captain Cook Dr, Kurnell. Open 7am–7:30pm. Adjoins Towra Point Nature Reserve (Ramsar wetlands).',
+        notes: 'Botany Bay headland famed for migratory shorebirds, seabird flybys, and dramatic whale-watching cliffs.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'narrabeen-lagoon',
+        name: 'Narrabeen Lagoon Trail',
+        region: 'Coast & Bush',
+        lat: -33.7150, lng: 151.2844,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Narrabeen_Lagoon_seen_from_Wheeler_Heights.jpg?width=800',
+        imgCaption: 'Narrabeen Lagoon from Wheeler Heights',
+        distance: 'Northern Beaches (~20 km north of CBD)',
+        difficulty: 'Easy (flat 8.4 km multi-use loop)',
+        bestTime: 'Early morning · Calm water reflections',
+        targets: ['Black Swan', 'Royal Spoonbill', 'White-bellied Sea-Eagle', 'Osprey', 'Striated Heron', 'Sacred Kingfisher'],
+        access: 'Parking at Middle Creek Reserve (Wakehurst Pkwy) or Berry Reserve. Flat boardwalks ideal for easy walking or cycling.',
+        notes: 'Largest coastal lagoon in Sydney, pairing wide estuarine flats with shady creek arms and regular Osprey/Sea-Eagle sightings.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'manly-dam',
+        name: 'Manly Dam Reserve',
+        region: 'Coast & Bush',
+        lat: -33.7758, lng: 151.2478,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Manly_Dam_-_panoramio.jpg?width=800',
+        imgCaption: 'Manly Dam Reserve reservoir & bushland',
+        distance: 'Northern Beaches (~13 km NE of CBD)',
+        difficulty: 'Moderate (7.3 km bushland circuit)',
+        bestTime: 'Early morning (quietest before MTB traffic)',
+        targets: ['Eastern Spinebill', 'Variegated Fairy-wren', 'Powerful Owl', 'Azure Kingfisher', 'White-bellied Sea-Eagle', 'New Holland Honeyeater'],
+        access: 'King St, Manly Vale ($8–$10 parking fee). Stay alert on shared sections with mountain bikers.',
+        notes: '350-hectare sandstone reserve encircling Sydney’s iconic freshwater dam — rich heathland diversity and quiet creek gullies.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'royal-np-audley',
+        name: 'Royal National Park (Audley)',
+        region: 'Coast & Bush',
+        lat: -34.0731, lng: 151.0567,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Royal_National_Park,_Audley_(2733891141).jpg?width=800',
+        imgCaption: 'Hacking River & weir at Audley, Royal National Park',
+        distance: 'Sutherland Shire (~32 km south of CBD)',
+        difficulty: 'Easy–Moderate (river flat & Lady Carrington Dr)',
+        bestTime: 'Dawn along Lady Carrington Drive',
+        targets: ['Superb Lyrebird', 'Azure Kingfisher', 'Satin Bowerbird', 'Crimson Rosella', 'Eastern Spinebill', 'Golden Whistler'],
+        access: '$12 vehicle entry fee via Farnell Ave, Loftus (free on foot via Loftus Station). Cafe & kayak hire at Audley.',
+        notes: 'World’s second-oldest national park! Head south past the weir for rainforest gullies, lyrebirds, and riverside kingfishers.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      },
+      {
+        id: 'kuringgai-bobbin-head',
+        name: 'Ku-ring-gai Chase NP (Bobbin Head)',
+        region: 'Coast & Bush',
+        lat: -33.6887, lng: 151.1558,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Bobbin_Head.jpg?width=800',
+        imgCaption: 'Bobbin Head waterfront, Ku-ring-gai Chase NP',
+        distance: 'Upper North Shore (~28 km north of CBD)',
+        difficulty: 'Easy–Moderate (boardwalk & sandstone loops)',
+        bestTime: 'Early morning · Spring & summer breeding',
+        targets: ['Gang-gang Cockatoo', 'Glossy Black-Cockatoo', 'Azure Kingfisher', 'White-bellied Sea-Eagle', 'Superb Lyrebird', 'Eastern Spinebill'],
+        access: '$12 vehicle entry fee off Bobbin Head Rd (Turramurra) or Ku-ring-gai Chase Rd (Mt Colah). Cafe & mangrove boardwalk.',
+        notes: 'Iconic Hawkesbury sandstone waterways framed by tall angophoras, mangrove boardwalks, and prime black-cockatoo territory.',
+        ebirdUrl: 'https://ebird.org/australia/hotspots',
+        ebirdLabel: 'Explore on eBird Hotspots'
+      }
+    ];
+
+    // =========================================================================
+    // 3. VERIFIED SNAPSHOT: 15 PHOTO-RICH RECENT SYDNEY SIGHTINGS
+    //    Photos reuse verified Wikimedia Commons URLs from BIRDS plus verified
+    //    Commons URLs for additional species (with live Wikipedia thumbnail
+    //    lookup fallback for dynamic eBird API v2 observations).
+    // =========================================================================
+    const EXTRA_BIRD_PHOTOS = {
+      'hirundapus caudacutus': 'https://commons.wikimedia.org/wiki/Special:FilePath/White-throated_Needletail.jpg?width=800',
+      'white-throated needletail': 'https://commons.wikimedia.org/wiki/Special:FilePath/White-throated_Needletail.jpg?width=800',
+      'aviceda subcristata': 'https://commons.wikimedia.org/wiki/Special:FilePath/Pacific_Baza_(Aviceda_subcristata).jpg?width=800',
+      'pacific baza': 'https://commons.wikimedia.org/wiki/Special:FilePath/Pacific_Baza_(Aviceda_subcristata).jpg?width=800',
+      'ninox boobook': 'https://commons.wikimedia.org/wiki/Special:FilePath/Southern_Boobook_(Ninox_boobook)_03.jpg?width=800',
+      'southern boobook': 'https://commons.wikimedia.org/wiki/Special:FilePath/Southern_Boobook_(Ninox_boobook)_03.jpg?width=800',
+      'limosa lapponica': 'https://commons.wikimedia.org/wiki/Special:FilePath/Bar-tailed_Godwit_(Limosa_lapponica)_(9733974228).jpg?width=800',
+      'bar-tailed godwit': 'https://commons.wikimedia.org/wiki/Special:FilePath/Bar-tailed_Godwit_(Limosa_lapponica)_(9733974228).jpg?width=800'
+    };
+
+    const SNAPSHOT_SIGHTINGS = [
+      {
+        comName: 'Powerful Owl',
+        sciName: 'Ninox strenua',
+        locName: "Oatley Park (Frog's Hollow)",
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'Verified corridor record',
+        howMany: 1,
+        sourceLabel: 'Oatley Flora & Fauna / BirdLife',
+        url: 'https://www.oatleyflorafauna.org.au/index.php/powerful-owls/',
+        note: 'Southern Sydney breeding territory monitored since 2013; juveniles practice hunting in Nov–Dec.'
+      },
+      {
+        comName: 'White-throated Needletail',
+        sciName: 'Hirundapus caudacutus',
+        locName: 'Oatley Park',
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'eBird checklist snapshot',
+        howMany: 30,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/White-throated_Needletail.jpg?width=800',
+        sourceLabel: 'Discover Georges River / eBird',
+        url: 'https://discovergeorgesriver.com.au/feathered-friends-10-rare-birds-spotted-at-oatley-park/',
+        note: 'Migratory aerial acrobats rarely landing except to roost; thrilling summer storm-front flocks.'
+      },
+      {
+        comName: 'Pacific Baza',
+        sciName: 'Aviceda subcristata',
+        locName: 'Oatley Park',
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'eBird checklist snapshot',
+        howMany: 1,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Pacific_Baza_(Aviceda_subcristata).jpg?width=800',
+        sourceLabel: 'Discover Georges River / eBird',
+        url: 'https://discovergeorgesriver.com.au/feathered-friends-10-rare-birds-spotted-at-oatley-park/',
+        note: 'Canopy hunter with distinctive barred chest and soft owl-like face.'
+      },
+      {
+        comName: 'Channel-billed Cuckoo',
+        sciName: 'Scythrops novaehollandiae',
+        locName: 'Oatley Park',
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'eBird checklist snapshot',
+        howMany: 2,
+        sourceLabel: 'Discover Georges River / eBird',
+        url: 'https://discovergeorgesriver.com.au/feathered-friends-10-rare-birds-spotted-at-oatley-park/',
+        note: 'Loud summer breeding migrant visiting tall fig trees across southern & northern Sydney.'
+      },
+      {
+        comName: 'Southern Boobook',
+        sciName: 'Ninox boobook',
+        locName: 'Myles Dunphy Reserve',
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'July 2025 field trip',
+        howMany: 1,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Southern_Boobook_(Ninox_boobook)_03.jpg?width=800',
+        sourceLabel: 'Field blog record',
+        url: 'https://david-noble.net/blog/?p=112736',
+        note: 'Spotted roosting quietly in a tree hollow alongside Golden Whistler and Grey Fantail.'
+      },
+      {
+        comName: 'Azure Kingfisher',
+        sciName: 'Ceyx azureus',
+        locName: 'Salt Pan Creek Wetlands',
+        region: 'Near Lugarno',
+        area: 'lugarno',
+        obsDt: 'Verified corridor target',
+        howMany: 1,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Electric-blue streak skimming low over mangrove-lined tidal channels near Lugarno.'
+      },
+      {
+        comName: 'Powerful Owl',
+        sciName: 'Ninox strenua',
+        locName: 'Lane Cove River Corridor',
+        region: 'Wetlands & West',
+        extraRegion: 'Near Milsons Point',
+        area: 'milsons',
+        obsDt: 'Spring 2026 record',
+        howMany: 1,
+        sourceLabel: 'Local nocturnal recording',
+        url: 'https://www.youtube.com/shorts/0lYzWH1Ov9U',
+        note: 'Young Powerful Owl filmed calling along the Lane Cove River bushland corridor.'
+      },
+      {
+        comName: 'Superb Fairy-wren',
+        sciName: 'Malurus cyaneus',
+        locName: 'Berry Island & Balls Head',
+        region: 'Near Milsons Point',
+        area: 'milsons',
+        obsDt: 'North Sydney survey site',
+        howMany: 6,
+        sourceLabel: 'North Sydney Council',
+        url: 'https://www.northsydney.nsw.gov.au/events/event/1737/bird-survey-walk',
+        note: 'Active bushland reserve corridor surveyed regularly for urban harbour bird biodiversity.'
+      },
+      {
+        comName: 'Satin Bowerbird',
+        sciName: 'Ptilonorhynchus violaceus',
+        locName: "Wendy Whiteley's Secret Garden",
+        region: 'Near Milsons Point',
+        area: 'milsons',
+        obsDt: 'Local garden sighting',
+        howMany: 2,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Quiet mornings under the terraced figs reveal males inspecting blue trinkets near bower sites.'
+      },
+      {
+        comName: 'Tawny Frogmouth',
+        sciName: 'Podargus strigoides',
+        locName: 'Cremorne Point',
+        region: 'Near Milsons Point',
+        area: 'milsons',
+        obsDt: 'Foreshore roost corridor',
+        howMany: 2,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Master-of-disguise pair resting motionless on horizontal eucalyptus branches above the foreshore path.'
+      },
+      {
+        comName: 'Bar-tailed Godwit',
+        sciName: 'Limosa lapponica',
+        locName: 'Bicentennial Park Waterbird Refuge',
+        region: 'Wetlands & West',
+        area: 'greater',
+        obsDt: 'eBird hotspot snapshot',
+        howMany: 12,
+        img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Bar-tailed_Godwit_(Limosa_lapponica)_(9733974228).jpg?width=800',
+        sourceLabel: 'Sydney Olympic Park eBird',
+        url: 'https://ebird.org/australia/hotspot/L2555587',
+        note: "One of Sydney's richest wetland hotspots with 180+ species recorded on eBird."
+      },
+      {
+        comName: 'Royal Spoonbill',
+        sciName: 'Platalea regia',
+        locName: 'Centennial Parklands (Musgrave Pond)',
+        region: 'Harbour & City',
+        area: 'greater',
+        obsDt: 'Verified park record',
+        howMany: 3,
+        sourceLabel: 'Centennial Park eBird',
+        url: 'https://ebird.org/hotspot/L945869',
+        note: 'Regularly wades in shallow reed edges alongside Black Swans and White-faced Herons.'
+      },
+      {
+        comName: 'Black Swan',
+        sciName: 'Cygnus atratus',
+        locName: 'Sydney Park Wetlands',
+        region: 'Harbour & City',
+        area: 'greater',
+        obsDt: 'Inner-west wetland record',
+        howMany: 4,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Graceful residents cruising the restored reed-fringed ponds just opposite St Peters Station.'
+      },
+      {
+        comName: 'White-bellied Sea-Eagle',
+        sciName: 'Haliaeetus leucogaster',
+        locName: 'Middle Head & Chowder Bay',
+        region: 'Coast & Bush',
+        extraRegion: 'Near Milsons Point',
+        area: 'milsons',
+        obsDt: 'Harbour raptor patrol',
+        howMany: 2,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Thermalling effortlessly over the sandstone headland between Chowder Bay and Sydney Heads.'
+      },
+      {
+        comName: 'Gang-gang Cockatoo',
+        sciName: 'Callocephalon fimbriatum',
+        locName: 'Ku-ring-gai Chase NP (Bobbin Head)',
+        region: 'Coast & Bush',
+        area: 'greater',
+        obsDt: 'Seasonal eucalypt sighting',
+        howMany: 2,
+        sourceLabel: 'eBird Hotspots',
+        url: 'https://ebird.org/australia/hotspots',
+        note: 'Listen for the soft "creaky-door" call high in flowering eucalypts near the mangrove boardwalk.'
+      }
+    ];
+
+    // =========================================================================
+    // 4. POWERFUL OWL BREEDING TIMELINE & CORRIDORS
+    // =========================================================================
+    const OWL_PHASES = [
+      {
+        id: 'courting',
+        months: 'Feb – Apr',
+        title: 'Courting & Hollow Prep',
+        isCurrent: false,
+        desc: 'Adult pairs reinforce lifelong bonds with haunting nocturnal duets across their 800–1,000+ hectare territory. Males call more deeply as pairs inspect ancient hollow-bearing eucalypts.',
+        tip: 'Listen around dusk on calm evenings. Never play recorded calls (playback) as it stresses territorial pairs.'
+      },
+      {
+        id: 'nesting',
+        months: 'May – Jul',
+        title: 'Incubation & Nesting',
+        isCurrent: false,
+        desc: 'The female lays 1–2 oval white eggs inside a deep tree hollow (typically 10–15m+ high) and incubates for ~35 days. The male hunts possums and delivers food to the hollow.',
+        tip: 'Most sensitive period of the year! Stay well clear of suspected nest trees and never share locations publicly.'
+      },
+      {
+        id: 'fledging',
+        months: 'Aug – Nov',
+        title: 'Fledging & Branching',
+        isCurrent: false,
+        desc: 'Fluffy white owlets emerge from the hollow after 10–12 weeks and perch awkwardly on outer branches ("branching"). Both parents fiercely defend them and supply nightly meals.',
+        tip: 'Parents may swoop or snap their bills if people approach too closely — observe quietly from a safe distance.'
+      },
+      {
+        id: 'dispersal',
+        months: 'Dec – Jan',
+        title: 'Dispersal & Independence',
+        isCurrent: true,
+        desc: 'RIGHT NOW (December): Juveniles practice hunting skills — tearing bark, snatching foliage, and pouncing — while remaining loosely dependent on parents before dispersing in late summer/autumn.',
+        tip: 'Keep dogs on leads at dusk, drive slowly past bushland corridors, and watch for young owls perched lower than usual.'
+      }
+    ];
+
+    const OWL_CORRIDORS = [
+      { name: 'Balls Head / Berry Island / Cremorne', side: 'Lower North Shore', note: 'Remnant foreshore gums & gullies linked by suburban tree canopy.' },
+      { name: 'Royal Botanic Garden Sydney', side: 'Harbour & City', note: 'Mature fig trees & quiet shaded corners hosting roosting visitors.' },
+      { name: 'Lane Cove National Park', side: 'North Shore', note: 'Continuous wooded river valley with abundant possum prey.' },
+      { name: 'Oatley Park / Georges River', side: 'Southern Sydney', note: 'Well-monitored corridor incl. Frog\'s Hollow & river bushland.' },
+      { name: 'Centennial Parklands', side: 'Eastern Suburbs', note: 'Large hollow-bearing trees & paperbark pockets around ponds.' }
+    ];
+
+    // =========================================================================
+    // 5. STATE MANAGEMENT (localStorage wrapped in try/catch)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      spotted: 'sydney_birding_spotted_v1',
+      logs: 'sydney_birding_logs_v1',
+      apiKey: 'sydney_birding_ebird_key_v1'
+    };
+
+    function safeGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function safeSet(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    let state = {
+      spottedIds: new Set(safeGet(STORAGE_KEYS.spotted, [])),
+      logs: safeGet(STORAGE_KEYS.logs, []),
+      apiKey: safeGet(STORAGE_KEYS.apiKey, ''),
+      birdFilter: 'all',
+      birdSearch: '',
+      hotspotRegion: 'All',
+      hotspotSearch: '',
+      activeHotspotId: 'balls-head',
+      owlsOnlyLogs: false,
+      logFilter: '',
+      ebirdMode: 'snapshot', // 'snapshot' | 'live'
+      ebirdArea: 'all',
+      ebirdRegion: 'All',
+      ebirdSearch: '',
+      liveSightings: [],
+      quiz: { score: 0, streak: 0, total: 0, currentBird: null, answered: false, recentIds: [] }
+    };
+
+    // =========================================================================
+    // 6. HELPERS: TOAST & FALLBACK SVG
+    // =========================================================================
+    function showToast(msg, tone = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = tone === 'error'
+        ? 'bg-rose-800 text-white border-rose-600'
+        : tone === 'info'
+          ? 'bg-eucalyptus-900 text-sandstone-50 border-ochre-400/60'
+          : 'bg-eucalyptus-900 text-sandstone-50 border-emerald-400/50';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium animate-fade-in ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => el.remove(), 320);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function makeFallbackSvgDataUri(name, accent) {
+      const safeName = escapeHtml(name);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1B3B2B"/>
+            <stop offset="100%" stop-color="${accent || '#2F6348'}"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="450" fill="url(#bg)"/>
+        <circle cx="480" cy="100" r="110" fill="#E09F3E" opacity="0.16"/>
+        <path d="M220 280 C250 180, 350 150, 390 175 C405 185, 425 185, 435 192 C415 202, 395 215, 380 245 C355 295, 290 315, 220 300 L165 340 L195 290 Z" fill="#F7F3EA" opacity="0.88"/>
+        <circle cx="378" cy="186" r="5" fill="#1B3B2B"/>
+        <text x="300" y="395" text-anchor="middle" font-family="Georgia, serif" font-size="26" fill="#F7F3EA" opacity="0.95">${safeName}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    function attachImgFallback(imgEl, name, accent) {
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = makeFallbackSvgDataUri(name, accent);
+      };
+    }
+
+    function statusBadgeClass(color) {
+      if (color === 'rose') return 'bg-rose-100 text-rose-800 border-rose-300';
+      if (color === 'amber') return 'bg-amber-100 text-amber-900 border-amber-300';
+      return 'bg-emerald-100 text-emerald-900 border-emerald-300';
+    }
+
+    // =========================================================================
+    // 7. KPI UPDATER
+    // =========================================================================
+    function updateKPIs() {
+      const spottedCount = state.spottedIds.size;
+      const pct = Math.round((spottedCount / BIRDS.length) * 100);
+      document.getElementById('kpi-spotted').textContent = `${spottedCount} / ${BIRDS.length}`;
+      document.getElementById('kpi-logs').textContent = state.logs.length;
+      document.getElementById('kpi-progress-pct').textContent = `${pct}%`;
+      document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+
+      const dot = document.getElementById('api-status-dot');
+      const label = document.getElementById('api-btn-label');
+      if (state.apiKey) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = 'eBird Key Ready';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-sandstone-400';
+        label.textContent = 'eBird API';
+      }
+    }
+
+    // =========================================================================
+    // 8. RENDER BIRDS GRID & MODAL
+    // =========================================================================
+    function renderBirds() {
+      const grid = document.getElementById('birds-grid');
+      const empty = document.getElementById('birds-empty');
+      const label = document.getElementById('birds-count-label');
+      const q = state.birdSearch.trim().toLowerCase();
+
+      const filtered = BIRDS.filter(b => {
+        if (state.birdFilter === 'spotted' && !state.spottedIds.has(b.id)) return false;
+        if (state.birdFilter !== 'all' && state.birdFilter !== 'spotted' && !b.tags.includes(state.birdFilter)) return false;
+        if (q) {
+          const hay = `${b.name} ${b.scientific} ${b.habitat} ${b.call} ${b.idTips}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      label.textContent = `Showing ${filtered.length} of ${BIRDS.length} species`;
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(b => {
+        const spotted = state.spottedIds.has(b.id);
+        return `
+          <article class="bird-card bg-white rounded-2xl border ${spotted ? 'border-emerald-500/70 ring-1 ring-emerald-500/20' : 'border-sandstone-300'} overflow-hidden shadow-sm flex flex-col">
+            <div class="relative aspect-[4/3] bg-eucalyptus-950 overflow-hidden cursor-pointer" data-open-bird="${b.id}">
+              <img src="${b.img}" alt="${escapeHtml(b.name)}" loading="lazy"
+                class="w-full h-full object-cover"
+                onerror="this.onerror=null;this.src=makeFallbackSvgDataUri('${escapeHtml(b.name).replace(/'/g, '')}','${b.accent}')">
+              <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-eucalyptus-950/75 to-transparent pointer-events-none"></div>
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeClass(b.statusColor)}">${escapeHtml(b.status)}</span>
+              <button type="button" data-toggle-spotted="${b.id}" title="${spotted ? 'Remove from Life List' : 'Mark as Spotted'}"
+                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center shadow-md border transition-colors ${spotted ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-white/90 text-eucalyptus-900 border-sandstone-300 hover:bg-ochre-100'}">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </button>
+              <span class="absolute bottom-2.5 left-3 text-[11px] font-medium text-sandstone-100/95">${escapeHtml(b.category)}</span>
+            </div>
+
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h3 class="font-display text-lg font-bold text-eucalyptus-900 leading-snug cursor-pointer hover:text-ochre-500 transition-colors" data-open-bird="${b.id}">${escapeHtml(b.name)}</h3>
+                <p class="text-xs italic text-eucalyptus-700/80 mb-2">${escapeHtml(b.scientific)}</p>
+                <p class="text-xs text-eucalyptus-800/85 line-clamp-2 leading-relaxed">${escapeHtml(b.idTips)}</p>
+              </div>
+              <div class="pt-3 border-t border-sandstone-200 flex items-center justify-between text-xs">
+                <span class="text-eucalyptus-700/80 font-medium">${escapeHtml(b.size.split('·')[0].trim())}</span>
+                <button type="button" data-open-bird="${b.id}" class="font-semibold text-ochre-500 hover:text-eucalyptus-900 inline-flex items-center gap-1 transition-colors">
+                  <span>Field Card</span>
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function openBirdModal(id) {
+      const b = BIRDS.find(x => x.id === id);
+      if (!b) return;
+      const spotted = state.spottedIds.has(b.id);
+      const content = document.getElementById('bird-modal-content');
+      content.innerHTML = `
+        <div class="relative aspect-[16/10] bg-eucalyptus-950 overflow-hidden">
+          <img src="${b.img}" alt="${escapeHtml(b.name)}" class="w-full h-full object-cover"
+            onerror="this.onerror=null;this.src=makeFallbackSvgDataUri('${escapeHtml(b.name).replace(/'/g, '')}','${b.accent}')">
+          <button type="button" id="close-bird-modal" aria-label="Close modal" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-eucalyptus-950/80 text-white flex items-center justify-center hover:bg-eucalyptus-900 border border-white/20">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+          <div class="absolute bottom-0 inset-x-0 p-5 bg-gradient-to-t from-eucalyptus-950/90 via-eucalyptus-950/40 to-transparent text-sandstone-50">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border mb-2 ${statusBadgeClass(b.statusColor)}">${escapeHtml(b.status)}</span>
+            <h3 class="font-display text-3xl font-bold leading-tight">${escapeHtml(b.name)}</h3>
+            <p class="text-sm italic text-sandstone-200/90">${escapeHtml(b.scientific)} · ${escapeHtml(b.size)}</p>
+          </div>
+        </div>
+        <div class="p-6 space-y-4 text-sm text-eucalyptus-900">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-ochre-500 mb-1">Field ID Tips</div>
+              <p class="text-xs leading-relaxed">${escapeHtml(b.idTips)}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-ochre-500 mb-1">Call &amp; Voice</div>
+              <p class="text-xs leading-relaxed">${escapeHtml(b.call)}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-eucalyptus-700 mb-1">Habitat</div>
+              <p class="text-xs leading-relaxed">${escapeHtml(b.habitat)}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-eucalyptus-700 mb-1">Best Time to Spot</div>
+              <p class="text-xs leading-relaxed">${escapeHtml(b.bestTime)}</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-ochre-100/70 border border-ochre-300/60">
+            <div class="text-xs font-bold text-eucalyptus-900 mb-1">✨ Fun Fact</div>
+            <p class="text-xs leading-relaxed text-eucalyptus-900/90">${escapeHtml(b.funFact)}</p>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold text-eucalyptus-800 mb-2">Where to look in Sydney</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${b.hotspots.map(h => `<span class="px-2.5 py-1 rounded-full text-xs bg-eucalyptus-100 text-eucalyptus-900 font-medium">${escapeHtml(h)}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-sandstone-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="modal-toggle-spotted" data-id="${b.id}"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${spotted ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-eucalyptus-900 text-sandstone-50 hover:bg-eucalyptus-800'}">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>${spotted ? 'On Your Life List' : 'Add to Life List'}</span>
+              </button>
+              <button type="button" id="modal-quick-log" data-name="${escapeHtml(b.name)}"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-sandstone-300 bg-white text-eucalyptus-900 hover:bg-sandstone-100">
+                <i data-lucide="feather" class="w-3.5 h-3.5 text-ochre-500"></i>
+                <span>Log Sighting</span>
+              </button>
+            </div>
+            <a href="${b.ebirdUrl}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-ochre-500 hover:text-eucalyptus-900">
+              <span>View on eBird</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('bird-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+
+      document.getElementById('close-bird-modal').addEventListener('click', closeBirdModal);
+      document.getElementById('modal-toggle-spotted').addEventListener('click', () => {
+        toggleSpotted(b.id);
+        openBirdModal(b.id);
+      });
+      document.getElementById('modal-quick-log').addEventListener('click', () => {
+        closeBirdModal();
+        document.getElementById('log-species').value = b.name;
+        document.getElementById('log').scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('log-location').focus();
+      });
+    }
+
+    function closeBirdModal() {
+      const modal = document.getElementById('bird-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleSpotted(id) {
+      const bird = BIRDS.find(b => b.id === id);
+      if (!bird) return;
+      if (state.spottedIds.has(id)) {
+        state.spottedIds.delete(id);
+        showToast(`Removed ${bird.name} from Life List`, 'info');
+      } else {
+        state.spottedIds.add(id);
+        showToast(`Added ${bird.name} to your Sydney Life List! 🎉`);
+      }
+      safeSet(STORAGE_KEYS.spotted, Array.from(state.spottedIds));
+      updateKPIs();
+      renderBirds();
+    }
+
+    // =========================================================================
+    // 9. LEAFLET MAP & HOTSPOTS (ArcGIS World_Topo_Map — keyless, Canvas safe!)
+    // =========================================================================
+    let mapInstance = null;
+    let mapMarkers = {};
+
+    function pinColorForRegion(region) {
+      if (region === 'Near Milsons Point') return '#2F6348';
+      if (region === 'Near Lugarno') return '#C87D28';
+      return '#0369A1';
+    }
+
+    function initMap() {
+      if (!window.L) return;
+      mapInstance = L.map('sydney-map', { scrollWheelZoom: false }).setView([-33.905, 151.145], 11);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, USGS, NPS'
+      }).addTo(mapInstance);
+
+      HOTSPOTS.forEach(h => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-pin" style="background:${pinColorForRegion(h.region)};" title="${escapeHtml(h.name)}">🪶</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -14]
+        });
+        const marker = L.marker([h.lat, h.lng], { icon })
+          .bindPopup(`
+            <div class="p-1 min-w-[190px]">
+              <div class="text-[10px] uppercase tracking-wider font-bold text-ochre-500">${escapeHtml(h.region)}</div>
+              <div class="font-display font-bold text-base text-eucalyptus-900 leading-tight mt-0.5">${escapeHtml(h.name)}</div>
+              <p class="text-[11px] text-eucalyptus-800/80 mt-1 leading-snug">${escapeHtml(h.distance)}</p>
+              <a href="${h.ebirdUrl}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-[11px] font-semibold text-eucalyptus-900 underline">${escapeHtml(h.ebirdLabel)}</a>
+            </div>
+          `);
+        marker.on('click', () => {
+          state.activeHotspotId = h.id;
+          renderHotspotSpotlight();
+        });
+        marker.addTo(mapInstance);
+        mapMarkers[h.id] = marker;
+      });
+    }
+
+    function hotspotFallbackSvg(name) {
+      const label = (name || 'Sydney Hotspot').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1B3B2B"/>
+            <stop offset="100%" stop-color="#0F241A"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="500" fill="url(#g)"/>
+        <circle cx="640" cy="110" r="68" fill="#E09F3E" opacity="0.22"/>
+        <path d="M0 370 Q180 280 390 350 T800 320 L800 500 L0 500 Z" fill="#2A543E" opacity="0.7"/>
+        <path d="M0 415 Q240 345 500 410 T800 390 L800 500 L0 500 Z" fill="#132D20"/>
+        <text x="400" y="255" text-anchor="middle" fill="#F7F3EA" font-family="Georgia, serif" font-size="30" opacity="0.9">${label}</text>
+        <text x="400" y="292" text-anchor="middle" fill="#E09F3E" font-family="sans-serif" font-size="14" letter-spacing="2" opacity="0.85">SYDNEY BIRDWATCHING HOTSPOT</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function updateHotspotFilterCounts() {
+      const kpi = document.getElementById('kpi-hotspots');
+      if (kpi) kpi.textContent = HOTSPOTS.length;
+      document.querySelectorAll('.hotspot-filter-btn').forEach(btn => {
+        const reg = btn.dataset.region;
+        const count = reg === 'All'
+          ? HOTSPOTS.length
+          : HOTSPOTS.filter(h => h.region === reg || h.extraRegion === reg).length;
+        const baseLabel = reg === 'All' ? 'All' : reg;
+        btn.textContent = `${baseLabel} (${count})`;
+      });
+    }
+
+    function getFilteredHotspots() {
+      const q = (state.hotspotSearch || '').trim().toLowerCase();
+      return HOTSPOTS.filter(h => {
+        const matchesRegion = state.hotspotRegion === 'All'
+          || h.region === state.hotspotRegion
+          || h.extraRegion === state.hotspotRegion;
+        if (!matchesRegion) return false;
+        if (!q) return true;
+        return h.name.toLowerCase().includes(q)
+          || h.distance.toLowerCase().includes(q)
+          || h.notes.toLowerCase().includes(q)
+          || h.region.toLowerCase().includes(q)
+          || h.targets.some(t => t.toLowerCase().includes(q));
+      });
+    }
+
+    function renderHotspotSpotlight() {
+      const box = document.getElementById('hotspot-spotlight');
+      const h = HOTSPOTS.find(x => x.id === state.activeHotspotId) || HOTSPOTS[0];
+      const fallback = hotspotFallbackSvg(h.name);
+      box.innerHTML = `
+        <div class="relative aspect-[16/10] w-full overflow-hidden bg-eucalyptus-900">
+          <img src="${h.img}" alt="${escapeHtml(h.imgCaption || h.name)}" title="Photo: ${escapeHtml(h.imgCaption || h.name)} (Wikimedia Commons)"
+            class="w-full h-full object-cover" loading="lazy"
+            onerror="this.onerror=null;this.src='${fallback}';" />
+          <div class="absolute inset-0 bg-gradient-to-t from-eucalyptus-950/75 via-eucalyptus-950/15 to-transparent"></div>
+          <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white shadow-sm" style="background:${pinColorForRegion(h.region)}">${escapeHtml(h.region)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sandstone-50/90 text-eucalyptus-900 shadow-sm">${escapeHtml(h.difficulty.split('(')[0].trim())}</span>
+          </div>
+          <div class="absolute bottom-2.5 left-4 right-4 text-sandstone-50">
+            <h3 class="font-display text-xl sm:text-2xl font-bold leading-snug drop-shadow">${escapeHtml(h.name)}</h3>
+          </div>
+        </div>
+
+        <div class="p-5">
+          <p class="text-xs text-ochre-500 font-semibold mb-2">${escapeHtml(h.distance)}</p>
+          <p class="text-xs sm:text-sm text-eucalyptus-800/90 leading-relaxed mb-4">${escapeHtml(h.notes)}</p>
+
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <span class="font-bold text-eucalyptus-900 block mb-1">Target Species</span>
+              <div class="flex flex-wrap gap-1.5">
+                ${h.targets.map(t => `<span class="px-2 py-0.5 rounded-md bg-sandstone-100 border border-sandstone-300 text-eucalyptus-900 font-medium">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-eucalyptus-50 border border-eucalyptus-100">
+              <span class="font-bold text-eucalyptus-900">Best time:</span> ${escapeHtml(h.bestTime)}
+            </div>
+            <div class="p-2.5 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <span class="font-bold text-eucalyptus-900">Access &amp; parking:</span> ${escapeHtml(h.access)}
+            </div>
+          </div>
+
+          <a href="${h.ebirdUrl}" target="_blank" rel="noopener noreferrer"
+            class="mt-4 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-eucalyptus-900 text-sandstone-50 text-xs font-semibold hover:bg-eucalyptus-800 transition-colors">
+            <span>${escapeHtml(h.ebirdLabel)}</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function renderHotspots() {
+      const list = getFilteredHotspots();
+      const grid = document.getElementById('hotspots-grid');
+      const label = document.getElementById('hotspots-count-label');
+      if (label) {
+        label.textContent = `Showing ${list.length} of ${HOTSPOTS.length} hotspots`;
+      }
+
+      // Update visible map markers
+      if (mapInstance) {
+        const visibleIds = new Set(list.map(h => h.id));
+        HOTSPOTS.forEach(h => {
+          const m = mapMarkers[h.id];
+          if (!m) return;
+          if (visibleIds.has(h.id)) {
+            if (!mapInstance.hasLayer(m)) m.addTo(mapInstance);
+          } else {
+            if (mapInstance.hasLayer(m)) mapInstance.removeLayer(m);
+          }
+        });
+        if (list.length > 0 && (state.hotspotRegion !== 'All' || (state.hotspotSearch && state.hotspotSearch.trim()))) {
+          const group = L.featureGroup(list.map(h => mapMarkers[h.id]).filter(Boolean));
+          if (group.getLayers().length > 0) {
+            mapInstance.fitBounds(group.getBounds().pad(0.25), { maxZoom: 14 });
+          }
+        }
+      }
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-sandstone-300 text-eucalyptus-800">
+          <p class="font-display text-lg font-bold">No hotspots match your search</p>
+          <p class="text-xs text-eucalyptus-700/80 mt-1">Try clearing the search box or switching region tabs.</p>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(h => {
+        const isActive = h.id === state.activeHotspotId;
+        const fallback = hotspotFallbackSvg(h.name);
+        return `
+          <div data-select-hotspot="${h.id}"
+            class="group bg-white rounded-2xl border ${isActive ? 'border-eucalyptus-700 ring-2 ring-eucalyptus-700/20 shadow-md' : 'border-sandstone-300 hover:border-ochre-400 hover:shadow-md'} overflow-hidden shadow-sm cursor-pointer transition-all flex flex-col">
+            <div class="relative aspect-[16/10] w-full overflow-hidden bg-eucalyptus-900">
+              <img src="${h.img}" alt="${escapeHtml(h.imgCaption || h.name)}" title="Photo: ${escapeHtml(h.imgCaption || h.name)} (Wikimedia Commons)"
+                class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" loading="lazy"
+                onerror="this.onerror=null;this.src='${fallback}';" />
+              <div class="absolute inset-0 bg-gradient-to-t from-eucalyptus-950/65 via-transparent to-eucalyptus-950/20"></div>
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-bold text-white shadow-sm" style="background:${pinColorForRegion(h.region)}">${escapeHtml(h.region)}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-sandstone-50/90 text-eucalyptus-900 font-semibold shadow-sm">${escapeHtml(h.difficulty.split('(')[0].trim())}</span>
+              </div>
+              ${isActive ? `<span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-ochre-500 text-white shadow">On Map</span>` : ''}
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h4 class="font-display text-lg font-bold text-eucalyptus-900 leading-snug group-hover:text-eucalyptus-700 transition-colors">${escapeHtml(h.name)}</h4>
+                <p class="text-[11px] text-eucalyptus-700/80 mt-0.5">${escapeHtml(h.distance)}</p>
+                <div class="flex flex-wrap gap-1 mt-2.5">
+                  ${h.targets.slice(0, 3).map(t => `<span class="px-1.5 py-0.5 rounded bg-eucalyptus-50 text-eucalyptus-900 text-[10px] font-medium">${escapeHtml(t)}</span>`).join('')}
+                  ${h.targets.length > 3 ? `<span class="px-1.5 py-0.5 rounded bg-sandstone-100 text-eucalyptus-700 text-[10px]">+${h.targets.length - 3}</span>` : ''}
+                </div>
+              </div>
+              <div class="pt-2.5 border-t border-sandstone-200 flex items-center justify-between text-[11px]">
+                <span class="text-eucalyptus-700/80 font-medium truncate max-w-[175px]">${escapeHtml(h.bestTime.split('·')[0].trim())}</span>
+                <span class="font-semibold text-ochre-500 shrink-0 group-hover:translate-x-0.5 transition-transform">Focus Map →</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 10. EBIRD RECENT SIGHTINGS HUB + LIVE API v2 (PHOTO-RICH)
+    // =========================================================================
+    const WIKI_THUMB_CACHE_KEY = 'syd_bird_wiki_thumbs_v1';
+    let wikiThumbCache = {};
+    try { wikiThumbCache = JSON.parse(safeGet(WIKI_THUMB_CACHE_KEY) || '{}') || {}; } catch (e) { wikiThumbCache = {}; }
+    let currentDisplayedSightings = [];
+
+    function findGuideBird(comName, sciName) {
+      const cn = (comName || '').trim().toLowerCase();
+      const sn = (sciName || '').trim().toLowerCase();
+      return BIRDS.find(b =>
+        (sn && b.scientific.toLowerCase() === sn) ||
+        (cn && b.name.toLowerCase() === cn) ||
+        (cn && cn.includes(b.name.toLowerCase()))
+      ) || null;
+    }
+
+    function sightingFallbackSvg(name) {
+      const safe = (name || 'Sydney Bird').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1E4230"/>
+            <stop offset="100%" stop-color="#0F241A"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="500" fill="url(#bg)"/>
+        <circle cx="620" cy="120" r="76" fill="#E09F3E" opacity="0.18"/>
+        <path d="M315 268 C335 205, 405 170, 468 188 C482 192, 496 198, 506 204 C492 214, 480 225, 472 246 C452 292, 395 312, 325 302 L262 332 L292 288 Z" fill="#F7F3EA" opacity="0.22"/>
+        <text x="400" y="388" text-anchor="middle" fill="#F7F3EA" font-family="Georgia, serif" font-size="26" opacity="0.9">${safe}</text>
+        <text x="400" y="420" text-anchor="middle" fill="#E09F3E" font-family="sans-serif" font-size="13" letter-spacing="2" opacity="0.85">EBIRD SIGHTING RECORD</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function resolveSightingPhoto(s) {
+      if (s.img) return { url: s.img, resolved: true };
+      const guide = findGuideBird(s.comName, s.sciName);
+      if (guide && guide.img) return { url: guide.img, resolved: true };
+      const snKey = (s.sciName || '').trim().toLowerCase();
+      const cnKey = (s.comName || '').trim().toLowerCase();
+      if (EXTRA_BIRD_PHOTOS[snKey]) return { url: EXTRA_BIRD_PHOTOS[snKey], resolved: true };
+      if (EXTRA_BIRD_PHOTOS[cnKey]) return { url: EXTRA_BIRD_PHOTOS[cnKey], resolved: true };
+      if (snKey && wikiThumbCache[snKey]) return { url: wikiThumbCache[snKey], resolved: true };
+      if (cnKey && wikiThumbCache[cnKey]) return { url: wikiThumbCache[cnKey], resolved: true };
+      return { url: sightingFallbackSvg(s.comName), resolved: false };
+    }
+
+    function inferRegionForLiveSighting(locName, fallbackLabel) {
+      const txt = `${locName || ''} ${fallbackLabel || ''}`.toLowerCase();
+      if (/milsons|balls head|berry island|lavender|cremorne|bradfield|smoothey|gore cove|sirius|middle head|chowder|mosman|waverton|wollstonecraft|north sydney/.test(txt)) return 'Near Milsons Point';
+      if (/lugarno|oatley|gannons|evatt|salt pan|myles dunphy|georges river|carss|como|peakhurst|padstow|revesby|woronora/.test(txt)) return 'Near Lugarno';
+      if (/botanic|centennial|sydney park|cooper park|circular quay|bellevue/.test(txt)) return 'Harbour & City';
+      if (/bicentennial|olympic|parramatta|lane cove|pitt town|homebush/.test(txt)) return 'Wetlands & West';
+      if (/north head|kamay|kurnell|narrabeen|manly|royal national|audley|ku-ring-gai|bobbin head/.test(txt)) return 'Coast & Bush';
+      if (fallbackLabel && fallbackLabel.includes('Milsons')) return 'Near Milsons Point';
+      if (fallbackLabel && fallbackLabel.includes('Lugarno')) return 'Near Lugarno';
+      return 'Harbour & City';
+    }
+
+    function getBaseEbirdList() {
+      if (state.ebirdMode === 'live' && state.liveSightings.length > 0) {
+        return state.liveSightings;
+      }
+      return SNAPSHOT_SIGHTINGS.filter(s => state.ebirdArea === 'all' || s.area === state.ebirdArea);
+    }
+
+    function updateEbirdFilterCounts(baseList) {
+      document.querySelectorAll('.ebird-filter-btn').forEach(btn => {
+        const reg = btn.dataset.ebirdRegion;
+        const count = reg === 'All'
+          ? baseList.length
+          : baseList.filter(s => s.region === reg || s.extraRegion === reg).length;
+        btn.textContent = `${reg} (${count})`;
+      });
+    }
+
+    async function hydrateLiveSightingPhotos(items) {
+      const pending = items
+        .map((s, idx) => ({ s, idx, res: resolveSightingPhoto(s) }))
+        .filter(x => !x.res.resolved && (x.s.sciName || x.s.comName));
+      if (!pending.length) return;
+
+      for (const item of pending.slice(0, 12)) {
+        const keys = [item.s.sciName, item.s.comName].filter(Boolean);
+        let foundUrl = '';
+        for (const k of keys) {
+          const cacheKey = k.trim().toLowerCase();
+          if (wikiThumbCache[cacheKey]) {
+            foundUrl = wikiThumbCache[cacheKey];
+            break;
+          }
+          try {
+            const resp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(k.trim().replace(/\s+/g, '_'))}`);
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            const thumb = (data.thumbnail && data.thumbnail.source) || (data.originalimage && data.originalimage.source) || '';
+            if (thumb) {
+              foundUrl = thumb;
+              wikiThumbCache[cacheKey] = thumb;
+              if (item.s.sciName) wikiThumbCache[item.s.sciName.trim().toLowerCase()] = thumb;
+              if (item.s.comName) wikiThumbCache[item.s.comName.trim().toLowerCase()] = thumb;
+              break;
+            }
+          } catch (e) {
+            // Silent fail-open — fallback SVG stays cleanly in place
+          }
+        }
+        if (foundUrl) {
+          safeSet(WIKI_THUMB_CACHE_KEY, JSON.stringify(wikiThumbCache));
+          const imgEl = document.querySelector(`[data-sighting-img-idx="${item.idx}"]`);
+          if (imgEl) imgEl.src = foundUrl;
+        }
+      }
+    }
+
+    function openSightingQuickView(s) {
+      const guide = findGuideBird(s.comName, s.sciName);
+      if (guide) {
+        openBirdModal(guide.id);
+        return;
+      }
+      const photo = resolveSightingPhoto(s).url;
+      const fallback = sightingFallbackSvg(s.comName);
+      const modal = document.getElementById('bird-modal');
+      const content = document.getElementById('bird-modal-content');
+      content.innerHTML = `
+        <div class="relative aspect-[16/10] w-full overflow-hidden bg-eucalyptus-900 rounded-t-3xl">
+          <img src="${photo}" alt="${escapeHtml(s.comName)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${fallback}';" />
+          <div class="absolute inset-0 bg-gradient-to-t from-eucalyptus-950/80 via-eucalyptus-950/20 to-transparent"></div>
+          <button type="button" id="close-bird-modal" aria-label="Close modal" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-eucalyptus-950/80 text-white flex items-center justify-center hover:bg-eucalyptus-900 border border-white/20">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          <div class="absolute bottom-4 left-5 right-5 text-sandstone-50">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white mb-2" style="background:${pinColorForRegion(s.region || 'Harbour & City')}">${escapeHtml(s.region || 'Sydney')}</span>
+            <h3 class="font-display text-2xl sm:text-3xl font-bold leading-tight">${escapeHtml(s.comName)}</h3>
+            <p class="text-sm italic text-sandstone-200/90 mt-0.5">${escapeHtml(s.sciName || '')}</p>
+          </div>
+        </div>
+        <div class="p-6 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <span class="text-eucalyptus-700/80 block">Count</span>
+              <span class="font-bold text-eucalyptus-900 text-sm mt-0.5 block">${s.howMany ? '×' + escapeHtml(s.howMany) : 'Present'}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-sandstone-100 border border-sandstone-200">
+              <span class="text-eucalyptus-700/80 block">Date / Record</span>
+              <span class="font-bold text-eucalyptus-900 text-xs mt-0.5 block">${escapeHtml(s.obsDt || 'Recent')}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-eucalyptus-50 border border-eucalyptus-100 col-span-2 sm:col-span-1">
+              <span class="text-eucalyptus-700/80 block">Location</span>
+              <span class="font-bold text-eucalyptus-900 text-xs mt-0.5 block">${escapeHtml(s.locName || 'Sydney')}</span>
+            </div>
+          </div>
+          ${s.note ? `<p class="text-sm text-eucalyptus-800 leading-relaxed">${escapeHtml(s.note)}</p>` : ''}
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" id="quick-log-sighting-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-eucalyptus-900 text-sandstone-50 text-xs font-semibold hover:bg-eucalyptus-800 transition-colors">
+              <i data-lucide="notebook-pen" class="w-4 h-4 text-ochre-300"></i>
+              <span>Log This Sighting</span>
+            </button>
+            <a href="${s.url || 'https://ebird.org/australia/hotspots'}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sandstone-100 border border-sandstone-300 text-eucalyptus-900 text-xs font-semibold hover:border-eucalyptus-700 transition-colors">
+              <span>${escapeHtml(s.sourceLabel || 'Open on eBird')}</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('close-bird-modal').addEventListener('click', closeBirdModal);
+      document.getElementById('quick-log-sighting-btn').addEventListener('click', () => {
+        closeBirdModal();
+        const spInput = document.getElementById('log-species');
+        const locInput = document.getElementById('log-location');
+        if (spInput) spInput.value = s.comName || '';
+        if (locInput) locInput.value = s.locName || '';
+        document.getElementById('log')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      lucide.createIcons();
+    }
+
+    function renderEbirdSightings() {
+      const grid = document.getElementById('ebird-grid');
+      const badge = document.getElementById('ebird-mode-badge');
+      const banner = document.getElementById('ebird-live-banner');
+      const bannerText = document.getElementById('ebird-live-banner-text');
+      const countLabel = document.getElementById('ebird-count-label');
+
+      const baseList = getBaseEbirdList();
+      if (state.ebirdMode === 'live' && state.liveSightings.length > 0) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> Live eBird API v2';
+        banner.classList.remove('hidden');
+        bannerText.innerHTML = `<i data-lucide="radio" class="w-4 h-4 text-emerald-700"></i> Showing live recent observations fetched directly from eBird API v2.`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-ochre-100 text-ochre-500 border border-ochre-300/60';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-ochre-500"></span> Verified Snapshot';
+        banner.classList.add('hidden');
+      }
+
+      updateEbirdFilterCounts(baseList);
+
+      const q = (state.ebirdSearch || '').trim().toLowerCase();
+      const items = baseList.filter(s => {
+        const matchesRegion = state.ebirdRegion === 'All'
+          || s.region === state.ebirdRegion
+          || s.extraRegion === state.ebirdRegion;
+        if (!matchesRegion) return false;
+        if (!q) return true;
+        return (s.comName || '').toLowerCase().includes(q)
+          || (s.sciName || '').toLowerCase().includes(q)
+          || (s.locName || '').toLowerCase().includes(q)
+          || (s.note || '').toLowerCase().includes(q);
+      });
+
+      currentDisplayedSightings = items;
+      if (countLabel) {
+        countLabel.textContent = `Showing ${items.length} of ${baseList.length} ${state.ebirdMode === 'live' ? 'live observations' : 'verified sightings'}`;
+      }
+
+      if (items.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-sandstone-300 text-eucalyptus-800">
+          <p class="font-display text-lg font-bold">No sightings match your filter</p>
+          <p class="text-xs text-eucalyptus-700/80 mt-1">Try clearing the search box or switching region pills.</p>
+        </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      grid.innerHTML = items.map((s, idx) => {
+        const guide = findGuideBird(s.comName, s.sciName);
+        const photo = resolveSightingPhoto(s);
+        const fallback = sightingFallbackSvg(s.comName);
+        const reg = s.region || 'Sydney';
+        return `
+          <article data-sighting-idx="${idx}"
+            class="group bg-white rounded-2xl border border-sandstone-300 hover:border-ochre-400 hover:shadow-md overflow-hidden shadow-sm cursor-pointer transition-all flex flex-col">
+            <div class="relative aspect-[16/10] w-full overflow-hidden bg-eucalyptus-900">
+              <img data-sighting-img-idx="${idx}" src="${photo.url}" alt="${escapeHtml(s.comName)}"
+                class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" loading="lazy"
+                onerror="this.onerror=null;this.src='${fallback}';" />
+              <div class="absolute inset-0 bg-gradient-to-t from-eucalyptus-950/65 via-transparent to-eucalyptus-950/20"></div>
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-bold text-white shadow-sm" style="background:${pinColorForRegion(reg)}">${escapeHtml(reg)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sandstone-50/95 text-eucalyptus-900 shadow-sm shrink-0">${s.howMany ? '×' + escapeHtml(s.howMany) : 'Present'}</span>
+              </div>
+              ${guide ? `<span class="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-eucalyptus-950/80 text-ochre-300 border border-ochre-300/30">Field Guide ID</span>` : ''}
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h4 class="font-display text-lg font-bold text-eucalyptus-900 leading-snug group-hover:text-eucalyptus-700 transition-colors">${escapeHtml(s.comName)}</h4>
+                <p class="text-xs italic text-eucalyptus-700/80">${escapeHtml(s.sciName || '')}</p>
+                <div class="flex items-center gap-1.5 text-xs font-medium text-ochre-500 mt-2">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">${escapeHtml(s.locName)}</span>
+                </div>
+                ${s.note ? `<p class="text-xs text-eucalyptus-800/85 mt-2 leading-relaxed line-clamp-2">${escapeHtml(s.note)}</p>` : ''}
+              </div>
+              <div class="pt-3 border-t border-sandstone-200 flex items-center justify-between gap-2 text-[11px] text-eucalyptus-700/80">
+                <span class="truncate">${escapeHtml(s.obsDt)}</span>
+                <a href="${s.url || 'https://ebird.org/australia/hotspots'}" target="_blank" rel="noopener noreferrer"
+                  onclick="event.stopPropagation();"
+                  class="font-semibold text-eucalyptus-900 hover:text-ochre-500 inline-flex items-center gap-1 shrink-0">
+                  <span>${escapeHtml(s.sourceLabel || 'eBird')}</span>
+                  <i data-lucide="external-link" class="w-3 h-3"></i>
+                </a>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+      lucide.createIcons();
+
+      if (state.ebirdMode === 'live') {
+        hydrateLiveSightingPhotos(items);
+      }
+    }
+
+    async function fetchLiveEbird(coordsCsv) {
+      if (!state.apiKey) {
+        openApiModal();
+        return;
+      }
+      const [lat, lng, label] = coordsCsv.split(',');
+      const dist = label.includes('Greater') ? 15 : 10;
+      const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${lat}&lng=${lng}&dist=${dist}&back=14&maxResults=18`;
+      showToast(`Fetching live eBird observations near ${label}...`, 'info');
+      try {
+        const res = await fetch(url, { headers: { 'X-eBirdApiToken': state.apiKey } });
+        if (!res.ok) throw new Error(`eBird responded with HTTP ${res.status}`);
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) throw new Error('No recent observations returned.');
+        state.liveSightings = data.map(d => ({
+          comName: d.comName,
+          sciName: d.sciName,
+          locName: d.locName,
+          region: inferRegionForLiveSighting(d.locName, label),
+          obsDt: d.obsDt,
+          howMany: d.howMany || 1,
+          sourceLabel: 'eBird Checklist',
+          url: d.subId ? `https://ebird.org/checklist/${d.subId}` : 'https://ebird.org/australia/hotspots',
+          note: `Live observation near ${label} (${dist} km radius).`
+        }));
+        state.ebirdMode = 'live';
+        state.ebirdRegion = 'All';
+        document.querySelectorAll('.ebird-filter-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.ebirdRegion === 'All'));
+        renderEbirdSightings();
+        showToast(`Loaded ${data.length} live eBird sightings!`);
+      } catch (err) {
+        state.ebirdMode = 'snapshot';
+        renderEbirdSightings();
+        showToast(`Couldn't fetch live eBird data (${err.message}). Showing verified snapshot.`, 'error');
+      }
+    }
+
+    function openApiModal() {
+      document.getElementById('ebird-key-input').value = state.apiKey || '';
+      const m = document.getElementById('api-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeApiModal() {
+      const m = document.getElementById('api-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 11. POWERFUL OWL TIMELINE & CORRIDORS
+    // =========================================================================
+    let activeOwlPhase = 'dispersal';
+
+    function renderOwlSection() {
+      const btns = document.getElementById('owl-timeline-btns');
+      const detail = document.getElementById('owl-phase-detail');
+      const corridors = document.getElementById('owl-corridors-grid');
+
+      btns.innerHTML = OWL_PHASES.map(p => {
+        const active = p.id === activeOwlPhase;
+        return `
+          <button type="button" data-owl-phase="${p.id}"
+            class="text-left p-3 rounded-xl border transition-all ${active ? 'phase-active' : 'bg-eucalyptus-950/60 border-sandstone-200/15 text-sandstone-200 hover:border-ochre-400/50'}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${active ? 'text-ochre-300' : 'text-ochre-400'}">${escapeHtml(p.months)}</span>
+              ${p.isCurrent ? '<span class="w-2 h-2 rounded-full bg-emerald-400" title="Current phase (December)"></span>' : ''}
+            </div>
+            <div class="font-display font-bold text-sm mt-1 leading-tight">${escapeHtml(p.title)}</div>
+          </button>
+        `;
+      }).join('');
+
+      const curr = OWL_PHASES.find(p => p.id === activeOwlPhase);
+      detail.innerHTML = `
+        <div class="font-display text-base font-bold text-ochre-300 mb-1">${escapeHtml(curr.months)} · ${escapeHtml(curr.title)}</div>
+        <p class="text-xs sm:text-sm text-sandstone-100/90 leading-relaxed mb-2.5">${escapeHtml(curr.desc)}</p>
+        <div class="text-xs text-emerald-300/95 bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-3 py-2">
+          <strong>Field tip:</strong> ${escapeHtml(curr.tip)}
+        </div>
+      `;
+
+      corridors.innerHTML = OWL_CORRIDORS.map(c => `
+        <div class="bg-eucalyptus-900/60 border border-sandstone-200/15 rounded-xl p-4">
+          <div class="text-[10px] uppercase tracking-wider font-bold text-ochre-300 mb-1">${escapeHtml(c.side)}</div>
+          <div class="font-display font-bold text-sm text-sandstone-50 leading-snug mb-1.5">${escapeHtml(c.name)}</div>
+          <p class="text-xs text-sandstone-200/80 leading-relaxed">${escapeHtml(c.note)}</p>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 12. PERSONAL SIGHTING LOG (localStorage)
+    // =========================================================================
+    function renderSightingsLog() {
+      const listEl = document.getElementById('sightings-list');
+      const emptyEl = document.getElementById('sightings-empty');
+      const countPill = document.getElementById('log-count-pill');
+      const q = state.logFilter.trim().toLowerCase();
+
+      const filtered = state.logs.filter(l => {
+        if (state.owlsOnlyLogs && !/owl|frogmouth|boobook/i.test(l.species)) return false;
+        if (q) {
+          const hay = `${l.species} ${l.location} ${l.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      countPill.textContent = filtered.length;
+      if (!filtered.length) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = filtered.map(l => `
+        <div class="p-3.5 rounded-xl bg-sandstone-50 border border-sandstone-200 flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-display font-bold text-base text-eucalyptus-900">${escapeHtml(l.species)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-eucalyptus-100 text-eucalyptus-900">×${escapeHtml(l.count || 1)}</span>
+              ${/owl|boobook|frogmouth/i.test(l.species) ? '<span class="text-[11px]">🦉</span>' : ''}
+            </div>
+            <div class="text-xs text-ochre-500 font-medium mt-0.5">${escapeHtml(l.location)} · ${escapeHtml(l.date)}${l.time ? ' at ' + escapeHtml(l.time) : ''}</div>
+            ${l.notes ? `<p class="text-xs text-eucalyptus-800/85 mt-1.5 leading-relaxed">${escapeHtml(l.notes)}</p>` : ''}
+          </div>
+          <button type="button" data-delete-log="${l.id}" aria-label="Delete entry" class="p-1.5 rounded-lg text-eucalyptus-700/60 hover:text-rose-700 hover:bg-rose-50 transition-colors shrink-0">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function exportLogsCsv() {
+      if (!state.logs.length) {
+        showToast('No logged sightings to export yet.', 'info');
+        return;
+      }
+      const header = ['Species', 'Location', 'Date', 'Time', 'Count', 'Notes'];
+      const rows = state.logs.map(l => [l.species, l.location, l.date, l.time || '', l.count || 1, l.notes || '']
+        .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sydney_bird_sightings.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported sydney_bird_sightings.csv!');
+    }
+
+    // =========================================================================
+    // 13. FUN "WHO'S THAT BIRD?" MINI-QUIZ
+    // =========================================================================
+    function nextQuizQuestion() {
+      const pool = BIRDS.filter(b => !state.quiz.recentIds.includes(b.id));
+      const candidates = pool.length ? pool : BIRDS;
+      const target = candidates[Math.floor(Math.random() * candidates.length)];
+      state.quiz.currentBird = target;
+      state.quiz.answered = false;
+      state.quiz.recentIds.push(target.id);
+      if (state.quiz.recentIds.length > 6) state.quiz.recentIds.shift();
+
+      const distractors = BIRDS.filter(b => b.id !== target.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      const options = [target, ...distractors].sort(() => Math.random() - 0.5);
+
+      const img = document.getElementById('quiz-img');
+      img.src = target.img;
+      img.onerror = () => { img.onerror = null; img.src = makeFallbackSvgDataUri('Mystery Bird', target.accent); };
+      img.className = 'w-full h-full object-cover quiz-blur';
+      document.getElementById('quiz-img-overlay').classList.remove('hidden');
+
+      document.getElementById('quiz-clue').textContent = `Call: "${target.call}" · Habitat: ${target.habitat}.`;
+      document.getElementById('quiz-feedback').classList.add('hidden');
+      document.getElementById('quiz-next-btn').classList.add('hidden');
+
+      document.getElementById('quiz-options').innerHTML = options.map(o => `
+        <button type="button" data-quiz-answer="${o.id}"
+          class="quiz-opt-btn px-3.5 py-2.5 rounded-xl border border-sandstone-300 bg-sandstone-50 text-left text-xs sm:text-sm font-semibold text-eucalyptus-900 hover:border-ochre-500 hover:bg-ochre-100/60 transition-all">
+          ${escapeHtml(o.name)}
+        </button>
+      `).join('');
+    }
+
+    function answerQuiz(chosenId) {
+      if (state.quiz.answered || !state.quiz.currentBird) return;
+      state.quiz.answered = true;
+      state.quiz.total += 1;
+      const target = state.quiz.currentBird;
+      const correct = chosenId === target.id;
+      if (correct) {
+        state.quiz.score += 1;
+        state.quiz.streak += 1;
+      } else {
+        state.quiz.streak = 0;
+      }
+
+      document.getElementById('quiz-score').textContent = state.quiz.score;
+      document.getElementById('quiz-streak').textContent = state.quiz.streak;
+      document.getElementById('quiz-total').textContent = state.quiz.total;
+
+      document.getElementById('quiz-img').className = 'w-full h-full object-cover quiz-clear';
+      document.getElementById('quiz-img-overlay').classList.add('hidden');
+
+      document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        const id = btn.dataset.quizAnswer;
+        btn.disabled = true;
+        if (id === target.id) {
+          btn.className = 'quiz-opt-btn px-3.5 py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-100 text-left text-xs sm:text-sm font-bold text-emerald-950';
+        } else if (id === chosenId) {
+          btn.className = 'quiz-opt-btn px-3.5 py-2.5 rounded-xl border-2 border-rose-500 bg-rose-100 text-left text-xs sm:text-sm font-semibold text-rose-900';
+        } else {
+          btn.className = 'quiz-opt-btn px-3.5 py-2.5 rounded-xl border border-sandstone-200 bg-sandstone-100 text-left text-xs sm:text-sm text-eucalyptus-700/60';
+        }
+      });
+
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.remove('hidden');
+      fb.className = `mt-5 p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed border ${correct ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-amber-50 border-amber-300 text-amber-950'}`;
+      fb.innerHTML = `<strong>${correct ? 'Spot on!' : `It's a ${escapeHtml(target.name)}!`}</strong> ${escapeHtml(target.funFact)}`;
+      document.getElementById('quiz-next-btn').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 14. INITIALIZATION & EVENT WIRING
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Populate datalists
+      document.getElementById('species-datalist').innerHTML = BIRDS.map(b => `<option value="${escapeHtml(b.name)}">`).join('');
+      document.getElementById('hotspot-datalist').innerHTML = HOTSPOTS.map(h => `<option value="${escapeHtml(h.name)}">`).join('');
+
+      // Default today's date in log form (Sydney local)
+      document.getElementById('log-date').value = '2026-12-22';
+
+      // Initial renders
+      updateKPIs();
+      renderBirds();
+      initMap();
+      renderHotspotSpotlight();
+      updateHotspotFilterCounts();
+      renderHotspots();
+      renderEbirdSightings();
+      renderOwlSection();
+      renderSightingsLog();
+      nextQuizQuestion();
+      lucide.createIcons();
+
+      // Mobile menu
+      const mobileMenu = document.getElementById('mobile-menu');
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        mobileMenu.classList.toggle('hidden');
+      });
+      document.querySelectorAll('.mobile-nav-link').forEach(a => a.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+
+      // Bird search & filters
+      document.getElementById('bird-search').addEventListener('input', e => {
+        state.birdSearch = e.target.value;
+        renderBirds();
+      });
+      document.getElementById('bird-filters').addEventListener('click', e => {
+        const btn = e.target.closest('.bird-filter-btn');
+        if (!btn) return;
+        document.querySelectorAll('.bird-filter-btn').forEach(b => b.classList.remove('pill-active'));
+        btn.classList.add('pill-active');
+        state.birdFilter = btn.dataset.filter;
+        renderBirds();
+      });
+
+      // Delegated clicks inside Birds Grid
+      document.getElementById('birds-grid').addEventListener('click', e => {
+        const spotBtn = e.target.closest('[data-toggle-spotted]');
+        if (spotBtn) {
+          e.stopPropagation();
+          toggleSpotted(spotBtn.dataset.toggleSpotted);
+          return;
+        }
+        const openEl = e.target.closest('[data-open-bird]');
+        if (openEl) openBirdModal(openEl.dataset.openBird);
+      });
+
+      // Close modal on backdrop click
+      document.getElementById('bird-modal').addEventListener('click', e => {
+        if (e.target.id === 'bird-modal') closeBirdModal();
+      });
+
+      // Hotspot filters & selection
+      const hsInput = document.getElementById('hotspot-search');
+      if (hsInput) {
+        hsInput.addEventListener('input', e => {
+          state.hotspotSearch = e.target.value;
+          renderHotspots();
+        });
+      }
+      document.getElementById('hotspot-filters').addEventListener('click', e => {
+        const btn = e.target.closest('.hotspot-filter-btn');
+        if (!btn) return;
+        document.querySelectorAll('.hotspot-filter-btn').forEach(b => b.classList.remove('pill-active'));
+        btn.classList.add('pill-active');
+        state.hotspotRegion = btn.dataset.region;
+        const list = getFilteredHotspots();
+        if (list.length) state.activeHotspotId = list[0].id;
+        renderHotspots();
+        renderHotspotSpotlight();
+      });
+      document.getElementById('hotspots-grid').addEventListener('click', e => {
+        const card = e.target.closest('[data-select-hotspot]');
+        if (!card) return;
+        const id = card.dataset.selectHotspot;
+        state.activeHotspotId = id;
+        renderHotspots();
+        renderHotspotSpotlight();
+        const h = HOTSPOTS.find(x => x.id === id);
+        if (h && mapInstance && mapMarkers[id]) {
+          mapInstance.flyTo([h.lat, h.lng], 14, { duration: 0.7 });
+          mapMarkers[id].openPopup();
+        }
+        document.getElementById('sydney-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('reset-map-btn').addEventListener('click', () => {
+        state.hotspotSearch = '';
+        const hsEl = document.getElementById('hotspot-search');
+        if (hsEl) hsEl.value = '';
+        if (mapInstance) mapInstance.flyTo([-33.905, 151.145], 11, { duration: 0.6 });
+      });
+
+      // eBird region filters, search & card clicks
+      const ebirdFilters = document.getElementById('ebird-region-filters');
+      if (ebirdFilters) {
+        ebirdFilters.addEventListener('click', e => {
+          const btn = e.target.closest('.ebird-filter-btn');
+          if (!btn) return;
+          state.ebirdRegion = btn.dataset.ebirdRegion;
+          ebirdFilters.querySelectorAll('.ebird-filter-btn').forEach(b => b.classList.toggle('pill-active', b === btn));
+          renderEbirdSightings();
+        });
+      }
+      const ebirdSearchEl = document.getElementById('ebird-search');
+      if (ebirdSearchEl) {
+        ebirdSearchEl.addEventListener('input', e => {
+          state.ebirdSearch = e.target.value;
+          renderEbirdSightings();
+        });
+      }
+      document.getElementById('ebird-grid').addEventListener('click', e => {
+        if (e.target.closest('a')) return;
+        const card = e.target.closest('[data-sighting-idx]');
+        if (!card) return;
+        const s = currentDisplayedSightings[Number(card.dataset.sightingIdx)];
+        if (s) openSightingQuickView(s);
+      });
+
+      // eBird controls & modal
+      document.getElementById('ebird-area-select').addEventListener('change', e => {
+        state.ebirdArea = e.target.value;
+        if (state.ebirdMode === 'live') {
+          const map = {
+            milsons: '-33.845,151.211,Milsons Point & North Sydney',
+            lugarno: '-33.987,151.045,Lugarno & Georges River',
+            greater: '-33.868,151.209,Greater Sydney',
+            all: '-33.868,151.209,Greater Sydney'
+          };
+          fetchLiveEbird(map[state.ebirdArea]);
+        } else {
+          renderEbirdSightings();
+        }
+      });
+      document.getElementById('open-api-modal-btn').addEventListener('click', openApiModal);
+      document.getElementById('ebird-connect-btn').addEventListener('click', openApiModal);
+      document.getElementById('mobile-api-btn').addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        openApiModal();
+      });
+      document.getElementById('close-api-modal-btn').addEventListener('click', closeApiModal);
+      document.getElementById('cancel-api-modal-btn').addEventListener('click', closeApiModal);
+      document.getElementById('api-modal').addEventListener('click', e => {
+        if (e.target.id === 'api-modal') closeApiModal();
+      });
+      document.getElementById('save-fetch-api-btn').addEventListener('click', () => {
+        const key = document.getElementById('ebird-key-input').value.trim();
+        if (!key) {
+          showToast('Please enter a valid eBird API v2 key.', 'error');
+          return;
+        }
+        state.apiKey = key;
+        safeSet(STORAGE_KEYS.apiKey, key);
+        updateKPIs();
+        const coords = document.getElementById('ebird-modal-coords').value;
+        closeApiModal();
+        fetchLiveEbird(coords);
+      });
+      document.getElementById('clear-api-key-btn').addEventListener('click', () => {
+        state.apiKey = '';
+        safeSet(STORAGE_KEYS.apiKey, '');
+        state.ebirdMode = 'snapshot';
+        state.liveSightings = [];
+        updateKPIs();
+        renderEbirdSightings();
+        closeApiModal();
+        showToast('Saved eBird API key removed.', 'info');
+      });
+      document.getElementById('ebird-refresh-btn').addEventListener('click', () => {
+        fetchLiveEbird(document.getElementById('ebird-modal-coords').value);
+      });
+      document.getElementById('ebird-revert-btn').addEventListener('click', () => {
+        state.ebirdMode = 'snapshot';
+        renderEbirdSightings();
+      });
+
+      // Owl timeline clicks
+      document.getElementById('owl-timeline-btns').addEventListener('click', e => {
+        const btn = e.target.closest('[data-owl-phase]');
+        if (!btn) return;
+        activeOwlPhase = btn.dataset.owlPhase;
+        renderOwlSection();
+      });
+
+      // Sighting Log form
+      document.getElementById('sighting-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const species = document.getElementById('log-species').value.trim();
+        const location = document.getElementById('log-location').value.trim();
+        const date = document.getElementById('log-date').value;
+        const time = document.getElementById('log-time').value;
+        const count = parseInt(document.getElementById('log-count').value, 10) || 1;
+        const notes = document.getElementById('log-notes').value.trim();
+        if (!species || !location || !date) return;
+
+        state.logs.unshift({
+          id: 'log_' + Date.now(),
+          species, location, date, time, count, notes
+        });
+        safeSet(STORAGE_KEYS.logs, state.logs);
+
+        // Auto-check off matching bird on Life List
+        const matchedBird = BIRDS.find(b => b.name.toLowerCase() === species.toLowerCase());
+        if (matchedBird && !state.spottedIds.has(matchedBird.id)) {
+          state.spottedIds.add(matchedBird.id);
+          safeSet(STORAGE_KEYS.spotted, Array.from(state.spottedIds));
+          renderBirds();
+          showToast(`Saved sighting & ticked ${matchedBird.name} on your Life List! 🎉`);
+        } else {
+          showToast(`Saved sighting of ${species} at ${location}.`);
+        }
+
+        document.getElementById('log-species').value = '';
+        document.getElementById('log-notes').value = '';
+        document.getElementById('log-count').value = '1';
+        updateKPIs();
+        renderSightingsLog();
+      });
+
+      document.getElementById('sightings-list').addEventListener('click', e => {
+        const del = e.target.closest('[data-delete-log]');
+        if (!del) return;
+        state.logs = state.logs.filter(l => l.id !== del.dataset.deleteLog);
+        safeSet(STORAGE_KEYS.logs, state.logs);
+        updateKPIs();
+        renderSightingsLog();
+        showToast('Entry removed from notebook.', 'info');
+      });
+      document.getElementById('log-filter-input').addEventListener('input', e => {
+        state.logFilter = e.target.value;
+        renderSightingsLog();
+      });
+      document.getElementById('log-owls-only-btn').addEventListener('click', e => {
+        state.owlsOnlyLogs = !state.owlsOnlyLogs;
+        e.currentTarget.classList.toggle('pill-active', state.owlsOnlyLogs);
+        renderSightingsLog();
+      });
+      document.getElementById('log-export-csv-btn').addEventListener('click', exportLogsCsv);
+
+      // Quiz handlers
+      document.getElementById('quiz-options').addEventListener('click', e => {
+        const btn = e.target.closest('[data-quiz-answer]');
+        if (btn) answerQuiz(btn.dataset.quizAnswer);
+      });
+      document.getElementById('quiz-next-btn').addEventListener('click', nextQuizQuestion);
+      document.getElementById('quiz-reset-btn').addEventListener('click', () => {
+        state.quiz = { score: 0, streak: 0, total: 0, currentBird: null, answered: false, recentIds: [] };
+        document.getElementById('quiz-score').textContent = '0';
+        document.getElementById('quiz-streak').textContent = '0';
+        document.getElementById('quiz-total').textContent = '0';
+        nextQuizQuestion();
+      });
+    });
+  </script>
+</body>
+</html>
